@@ -1,7 +1,7 @@
 import { ActionContext, UserActionHeaders, UserSession } from '@diia-inhouse/types'
 
-import { GetFopClosureSignableHashedFilesRequest, GetFopClosureSignableHashedFilesResponse } from '#generated/index.js'
+import { GetFopClosureSignableHashedFilesReq, GetFopClosureSignableHashedFilesRes } from '#generated/index.js'
 
-export type Context = ActionContext<GetFopClosureSignableHashedFilesRequest, UserSession, UserActionHeaders>
+export type Context = ActionContext<GetFopClosureSignableHashedFilesReq, UserSession, UserActionHeaders>
 
-export type ActionResult = GetFopClosureSignableHashedFilesResponse
+export type ActionResult = GetFopClosureSignableHashedFilesRes

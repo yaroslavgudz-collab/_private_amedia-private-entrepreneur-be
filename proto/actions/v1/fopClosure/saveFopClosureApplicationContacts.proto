@@ -5,13 +5,13 @@ package ua.gov.diia.privateentrepreneurservice;
 option java_multiple_files = true;
 option java_package = "ua.gov.diia.privateentrepreneurservice";
 
-message SaveFopClosureApplicationContactsRequest {
+message SaveFopClosureApplicationContactsReq {
   string applicationId = 1;
   string phoneNumber = 2;
   string email = 3;
 }
 
-message SaveFopClosureApplicationContactsResponse {
+message SaveFopClosureApplicationContactsRes {
   optional string nextStep = 1;
   optional int32 processCode = 2;
 }

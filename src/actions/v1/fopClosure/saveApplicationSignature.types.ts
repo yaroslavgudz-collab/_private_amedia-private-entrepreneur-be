@@ -1,7 +1,7 @@
 import { ActionContext, UserActionHeaders, UserSession } from '@diia-inhouse/types'
 
-import { SaveFopClosureApplicationSignatureRequest, SaveFopClosureApplicationSignatureResponse } from '#generated/index.js'
+import { SaveFopClosureApplicationSignatureReq, SaveFopClosureApplicationSignatureRes } from '#generated/index.js'
 
-export type Context = ActionContext<SaveFopClosureApplicationSignatureRequest, UserSession, UserActionHeaders>
+export type Context = ActionContext<SaveFopClosureApplicationSignatureReq, UserSession, UserActionHeaders>
 
-export type ActionResult = SaveFopClosureApplicationSignatureResponse
+export type ActionResult = SaveFopClosureApplicationSignatureRes

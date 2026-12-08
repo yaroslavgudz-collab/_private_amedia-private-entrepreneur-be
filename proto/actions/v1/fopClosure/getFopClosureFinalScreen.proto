@@ -5,7 +5,7 @@ package ua.gov.diia.privateentrepreneurservice;
 option java_multiple_files = true;
 option java_package = "ua.gov.diia.privateentrepreneurservice";
 
-message GetFopClosureFinalScreenRequest {
+message GetFopClosureFinalScreenReq {
   string applicationId = 1;
   string code = 2;
 }

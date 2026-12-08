@@ -1,7 +1,7 @@
 import { ActionContext, UserSession } from '@diia-inhouse/types'
 
-import { CancelFopClosureApplicationRequest, DesignSystemResponse } from '#generated/index.js'
+import { CancelFopClosureApplicationReq, DesignSystemResponse } from '#generated/index.js'
 
-export type Context = ActionContext<CancelFopClosureApplicationRequest, UserSession>
+export type Context = ActionContext<CancelFopClosureApplicationReq, UserSession>
 
 export type ActionResult = DesignSystemResponse

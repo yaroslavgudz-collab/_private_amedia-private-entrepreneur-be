@@ -5,17 +5,17 @@ package ua.gov.diia.privateentrepreneurservice;
 option java_multiple_files = true;
 option java_package = "ua.gov.diia.privateentrepreneurservice";
 
+message SaveFopClosureApplicationSignatureReq {
+  string applicationId = 1;
+  repeated FopClosureSignedItem signedItems = 2;
+}
+
 message FopClosureSignedItem {
   string name = 1;
   string signature = 2;
 }
 
-message SaveFopClosureApplicationSignatureRequest {
-  string applicationId = 1;
-  repeated FopClosureSignedItem signedItems = 2;
-}
-
-message SaveFopClosureApplicationSignatureResponse {
+message SaveFopClosureApplicationSignatureRes {
   optional string nextStep = 1;
   optional string code = 2;
   optional int32 processCode = 3;

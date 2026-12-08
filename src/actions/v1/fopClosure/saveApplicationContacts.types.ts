@@ -1,7 +1,7 @@
 import { ActionContext, UserSession } from '@diia-inhouse/types'
 
-import { SaveFopClosureApplicationContactsRequest, SaveFopClosureApplicationContactsResponse } from '#generated/index.js'
+import { SaveFopClosureApplicationContactsReq, SaveFopClosureApplicationContactsRes } from '#generated/index.js'
 
-export type Context = ActionContext<SaveFopClosureApplicationContactsRequest, UserSession>
+export type Context = ActionContext<SaveFopClosureApplicationContactsReq, UserSession>
 
-export type ActionResult = SaveFopClosureApplicationContactsResponse
+export type ActionResult = SaveFopClosureApplicationContactsRes

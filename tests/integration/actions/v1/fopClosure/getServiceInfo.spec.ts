@@ -7,6 +7,7 @@ import { Types } from '@diia-inhouse/db'
 import { ChipStatusAtmType, TableBlockOrgV2 } from '@diia-inhouse/design-system'
 import { ExternalCommunicator } from '@diia-inhouse/diia-queue'
 import { DiiaSignaturePrivateClient } from '@diia-inhouse/diia-signature-service-client'
+import { AccessDeniedError, ApiError } from '@diia-inhouse/errors'
 import { FileClient } from '@diia-inhouse/file-service-client'
 import TestKit from '@diia-inhouse/test'
 import { DocStatus, DurationMs, HttpStatusCode, UserSession } from '@diia-inhouse/types'
@@ -464,6 +465,62 @@ describe(`Action ${GetServiceInfoAction.name}`, () => {
             expect(result).toEqual<ActionResult>(getExpectedOnboardingScreen())
             expect(diiaIdSpy).not.toHaveBeenCalled()
             expect(nfcAuthMethodSpy).not.toHaveBeenCalled()
+        })
+
+        it(`should check the ${AuthSchemaCodes.DiiaIdCreation} scheme when the Diia signature service denies the diia id check`, async () => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+
+            mockEligibleUser()
+            vi.spyOn(diiaSignaturePrivateClient, 'hasDiiaIdIdentifierV2').mockRejectedValueOnce(
+                new AccessDeniedError('Diia id check denied'),
+            )
+            mockNfcAuthMethod(true)
+
+            // Act
+            const result = await privateEntrepreneurServiceClient.getFopClosureServiceInfo({ nfc: false }, clientCallOptions({ session }))
+
+            // Assert
+            expect(result).toEqual<ActionResult>(getExpectedRestrictionScreen(ServiceRestrictions.MissingNfc))
+            expect(authServicePrivateClient.hasAuthSchemaActiveMethod).toHaveBeenCalledWith({
+                code: AuthSchemaCodes.DiiaIdCreation,
+                method: AuthMethods.Nfc,
+            })
+        })
+
+        it('should fail without the NFC check when the Diia signature service fails the diia id check', async () => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+            const diiaSignatureErrorMessage = 'Diia signature service is unavailable'
+
+            mockEligibleUser()
+            vi.spyOn(diiaSignaturePrivateClient, 'hasDiiaIdIdentifierV2').mockRejectedValueOnce(
+                new ApiError(diiaSignatureErrorMessage, HttpStatusCode.INTERNAL_SERVER_ERROR),
+            )
+            const nfcAuthMethodSpy = vi.spyOn(authServicePrivateClient, 'hasAuthSchemaActiveMethod')
+
+            // Act & Assert
+            await expect(
+                privateEntrepreneurServiceClient.getFopClosureServiceInfo({ nfc: false }, clientCallOptions({ session })),
+            ).rejects.toMatchObject({ message: expect.stringContaining(diiaSignatureErrorMessage) })
+            expect(nfcAuthMethodSpy).not.toHaveBeenCalled()
+        })
+
+        it('should fail when the auth service fails the NFC scheme check', async () => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+            const authErrorMessage = 'Auth service is unavailable'
+
+            mockEligibleUser()
+            mockHasDiiaId(true)
+            vi.spyOn(authServicePrivateClient, 'hasAuthSchemaActiveMethod').mockRejectedValueOnce(
+                new ApiError(authErrorMessage, HttpStatusCode.INTERNAL_SERVER_ERROR),
+            )
+
+            // Act & Assert
+            await expect(
+                privateEntrepreneurServiceClient.getFopClosureServiceInfo({ nfc: false }, clientCallOptions({ session })),
+            ).rejects.toMatchObject({ message: expect.stringContaining(authErrorMessage) })
         })
 
         it('should prefer the taxpayer card restriction over the NFC one', async () => {
@@ -1107,6 +1164,45 @@ describe(`Action ${GetServiceInfoAction.name}`, () => {
                     await fopClosureApplicationDataRepository.remove(dataId)
                 }
             })
+        })
+
+        it.each([
+            { error: new ApiError('Storage file not found', HttpStatusCode.NOT_FOUND), case: 'is already gone' },
+            { error: new ApiError('File service is unavailable', HttpStatusCode.INTERNAL_SERVER_ERROR), case: 'cannot be removed' },
+        ])('should show the attached extract when its own extract $case', async ({ error }) => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+            const attachedExtractFileId = 'attached-extract-pdf-file-id'
+
+            const { application, dataId } = await seedAcceptedWithCode(session.user.identifier)
+
+            vi.spyOn(edrProvider, 'getOperationExtract').mockImplementationOnce(async () => {
+                await dbUtils(app).fopClosureApplication.updateBy('applicationId', [application.applicationId], {
+                    extractFileId: attachedExtractFileId,
+                })
+
+                return extractContent
+            })
+            vi.spyOn(fileClient, 'uploadPrivateFile').mockResolvedValueOnce({ id: extractFileId })
+            const deleteSpy = vi.spyOn(fileClient, 'deleteStorageFile').mockRejectedValueOnce(error)
+
+            vi.spyOn(fileClient, 'getPresignedUrlV2')
+                .mockResolvedValueOnce({ url: applicationFileUrl })
+                .mockResolvedValueOnce({ url: extractFileUrl })
+
+            try {
+                // Act
+                const result = await privateEntrepreneurServiceClient.getFopClosureServiceInfo({}, clientCallOptions({ session }))
+
+                // Assert
+                expect(result.body.at(-1)).toEqual(
+                    getExpectedPdfOutlineButtonOrg(application.applicationId, applicationFileUrl, extractFileUrl),
+                )
+                expect(deleteSpy).toHaveBeenCalledExactlyOnceWith({ id: extractFileId })
+            } finally {
+                await cleanup([application.applicationId])
+                await fopClosureApplicationDataRepository.remove(dataId)
+            }
         })
 
         it('should join the full name without a trailing space when the middle name is missing', async () => {

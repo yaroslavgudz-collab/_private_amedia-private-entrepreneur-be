@@ -1,7 +1,7 @@
 import { ActionContext, UserSession } from '@diia-inhouse/types'
 
-import { DesignSystemResponse, GetFopClosureConfirmationScreenRequest } from '#generated/index.js'
+import { DesignSystemResponse, GetFopClosureConfirmationScreenReq } from '#generated/index.js'
 
-export type Context = ActionContext<GetFopClosureConfirmationScreenRequest, UserSession>
+export type Context = ActionContext<GetFopClosureConfirmationScreenReq, UserSession>
 
 export type ActionResult = DesignSystemResponse

@@ -2,15 +2,15 @@ syntax = "proto3";
 
 package ua.gov.diia.privateentrepreneurservice;
 
-import "actions/v1/fopClosure/cancelApplication.proto";
-import "actions/v1/fopClosure/createApplication.proto";
-import "actions/v1/fopClosure/getApplicationContacts.proto";
-import "actions/v1/fopClosure/getConfirmationScreen.proto";
-import "actions/v1/fopClosure/getFinalScreen.proto";
-import "actions/v1/fopClosure/getServiceInfo.proto";
-import "actions/v1/fopClosure/getSignableHashedFiles.proto";
-import "actions/v1/fopClosure/saveApplicationContacts.proto";
-import "actions/v1/fopClosure/saveApplicationSignature.proto";
+import "actions/v1/fopClosure/cancelFopClosureApplication.proto";
+import "actions/v1/fopClosure/createFopClosureApplication.proto";
+import "actions/v1/fopClosure/getFopClosureApplicationContacts.proto";
+import "actions/v1/fopClosure/getFopClosureConfirmationScreen.proto";
+import "actions/v1/fopClosure/getFopClosureFinalScreen.proto";
+import "actions/v1/fopClosure/getFopClosureServiceInfo.proto";
+import "actions/v1/fopClosure/getFopClosureSignableHashedFiles.proto";
+import "actions/v1/fopClosure/saveFopClosureApplicationContacts.proto";
+import "actions/v1/fopClosure/saveFopClosureApplicationSignature.proto";
 import "designSystem/item.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/empty.proto";
@@ -19,39 +19,39 @@ option java_multiple_files = true;
 option java_package = "ua.gov.diia.privateentrepreneurservice";
 
 service PrivateEntrepreneurServicePublic {
-  rpc GetFopClosureServiceInfo(GetFopClosureServiceInfoRequest) returns (DesignSystemResponse) {
+  rpc GetFopClosureServiceInfo(GetFopClosureServiceInfoReq) returns (DesignSystemResponse) {
     option (google.api.http) = {get: "/api/v1/public-service/fop-closure"};
   }
 
-  rpc CreateFopClosureApplication(google.protobuf.Empty) returns (CreateFopClosureApplicationResponse) {
+  rpc CreateFopClosureApplication(google.protobuf.Empty) returns (CreateFopClosureApplicationRes) {
     option (google.api.http) = {post: "/api/v1/public-service/fop-closure/application"};
   }
 
-  rpc GetFopClosureApplicationContacts(GetFopClosureApplicationContactsRequest) returns (DesignSystemResponse) {
+  rpc GetFopClosureApplicationContacts(GetFopClosureApplicationContactsReq) returns (DesignSystemResponse) {
     option (google.api.http) = {get: "/api/v1/public-service/fop-closure/application/{applicationId}/contacts"};
   }
 
-  rpc SaveFopClosureApplicationContacts(SaveFopClosureApplicationContactsRequest) returns (SaveFopClosureApplicationContactsResponse) {
+  rpc SaveFopClosureApplicationContacts(SaveFopClosureApplicationContactsReq) returns (SaveFopClosureApplicationContactsRes) {
     option (google.api.http) = {post: "/api/v1/public-service/fop-closure/application/{applicationId}/contacts"};
   }
 
-  rpc GetFopClosureConfirmationScreen(GetFopClosureConfirmationScreenRequest) returns (DesignSystemResponse) {
+  rpc GetFopClosureConfirmationScreen(GetFopClosureConfirmationScreenReq) returns (DesignSystemResponse) {
     option (google.api.http) = {get: "/api/v1/public-service/fop-closure/application/{applicationId}"};
   }
 
-  rpc GetFopClosureSignableHashedFiles(GetFopClosureSignableHashedFilesRequest) returns (GetFopClosureSignableHashedFilesResponse) {
+  rpc GetFopClosureSignableHashedFiles(GetFopClosureSignableHashedFilesReq) returns (GetFopClosureSignableHashedFilesRes) {
     option (google.api.http) = {post: "/api/v1/public-service/fop-closure/application/{applicationId}/signing"};
   }
 
-  rpc SaveFopClosureApplicationSignature(SaveFopClosureApplicationSignatureRequest) returns (SaveFopClosureApplicationSignatureResponse) {
+  rpc SaveFopClosureApplicationSignature(SaveFopClosureApplicationSignatureReq) returns (SaveFopClosureApplicationSignatureRes) {
     option (google.api.http) = {post: "/api/v1/public-service/fop-closure/application/{applicationId}/save-signature"};
   }
 
-  rpc GetFopClosureFinalScreen(GetFopClosureFinalScreenRequest) returns (DesignSystemResponse) {
+  rpc GetFopClosureFinalScreen(GetFopClosureFinalScreenReq) returns (DesignSystemResponse) {
     option (google.api.http) = {get: "/api/v1/public-service/fop-closure/application/{applicationId}/final-screen"};
   }
 
-  rpc CancelFopClosureApplication(CancelFopClosureApplicationRequest) returns (DesignSystemResponse) {
+  rpc CancelFopClosureApplication(CancelFopClosureApplicationReq) returns (DesignSystemResponse) {
     option (google.api.http) = {post: "/api/v1/public-service/fop-closure/application/{applicationId}"};
   }
 }
