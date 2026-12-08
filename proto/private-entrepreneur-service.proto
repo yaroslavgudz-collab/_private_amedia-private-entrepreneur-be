@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package ua.gov.diia.privateentrepreneurservice;
+
+import "actions/v1/getAddResult.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/empty.proto";
+
+option java_multiple_files = true;
+option java_package = "ua.gov.diia.privateentrepreneurservice";
+
+service PrivateEntrepreneurService {
+    rpc GetAddResult(GetAddResultReq) returns (GetAddResultRes);
+}
+
+service PrivateEntrepreneurServicePublic {
+  rpc GetPublicResult(google.protobuf.Empty) returns (GetAddResultRes) {
+    option (google.api.http) = {get: "/api/v1/public-service/private_entrepreneur_service/{param}/data"};
+  }
+}
+
+message DesignSystemResponse {
+  
+}
