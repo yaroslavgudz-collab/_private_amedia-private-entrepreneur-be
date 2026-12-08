@@ -1,7 +1,5 @@
 import { DesignSystemResponse } from '@diia-inhouse/design-system'
 
-export interface ViewParams {
-
-}
+export interface ViewParams {}
 
 export type ViewScreen = DesignSystemResponse

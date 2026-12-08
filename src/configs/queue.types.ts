@@ -7,7 +7,7 @@ export const ScheduledTaskQueueNames = {
 } as const
 
 export const InternalTopics = {
-    TopicScheduledTasks: 'TopicScheduledTasks'
+    TopicScheduledTasks: 'TopicScheduledTasks',
 } as const
 
 export const ExternalTopics = {} as const

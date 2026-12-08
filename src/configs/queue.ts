@@ -1,11 +1,6 @@
 import { ServiceRulesConfig, QueueConfigType } from '@diia-inhouse/diia-queue'
 
-import {
-    InternalQueueNames,
-    InternalTopics,
-    ScheduledTaskEvents,
-    ScheduledTaskQueueNames,
-} from '#configs/queue.types.js'
+import { InternalQueueNames, InternalTopics, ScheduledTaskEvents, ScheduledTaskQueueNames } from '#configs/queue.types.js'
 
 export default {
     portalEvents: [],
@@ -23,7 +18,7 @@ export default {
         [QueueConfigType.Internal]: {
             subscribe: [
                 ScheduledTaskQueueNames.ScheduledTasksQueuePrivateEntrepreneurService,
-                InternalQueueNames.QueuePrivateEntrepreneurService
+                InternalQueueNames.QueuePrivateEntrepreneurService,
             ],
             publish: [],
         },

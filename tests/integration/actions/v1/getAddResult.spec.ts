@@ -1,9 +1,9 @@
-import { PrivateEntrepreneurServiceClient } from '#generated/index.js'
-
 import GetAddResultAction from '#actions/v1/getAddResult.js'
 import { ActionResult } from '#actions/v1/getAddResult.types.js'
 
 import { getApp } from '#tests/utils/getApp.js'
+
+import { PrivateEntrepreneurServiceClient } from '#generated/index.js'
 
 describe(`Action ${GetAddResultAction.name}`, () => {
     let app: Awaited<ReturnType<typeof getApp>>
