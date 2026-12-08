@@ -239,7 +239,7 @@ cp results.json logs/results-full.json && node report.mjs     # results.md
 
 Як знято: копія `tools/super-gen` у `fop-closure-e2e/super-gen-local` (`npm ci && npm run build`, `.env` з `.env.example`
 з `CHROMIUM_PATH` на Google Chrome і `GRPC_FILE_SERVICE_ADDRESS=localhost:5813`), `npm start` → :5230;
-`SUPERGEN=real ./env-e2e.sh on`, у `.env` сервісу вручну `FOP_CLOSURE_DRAFT_TTL=24`, `npm start`; `node capture-views.mjs`. Перелік файлів і звірка — `docs/fopClosure/views/README.md`. Рендер у застосунку — через емулятор.
+`SUPERGEN=real ./env-e2e.sh on`, у `.env` сервісу вручну `FOP_CLOSURE_DRAFT_TTL=24`, `npm start`; `node capture-views.mjs`. Перелік файлів — `docs/fopClosure/views/README.md`. Рендер у застосунку — через емулятор.
 
 ## Підсумок
 
