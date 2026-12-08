@@ -109,13 +109,8 @@ export default class FopClosureServiceInfoService {
             return
         }
 
-        let fileContent: string
-
-        try {
-            fileContent = await this.fopClosureExtractService.getExtract(code, this.config.providers.edr.requestTimeoutMs)
-        } catch (err) {
-            this.logger.error('Failed to get the EDR extract', { err, applicationId })
-
+        const fileContent = await this.getExtractSafe(code, applicationId)
+        if (fileContent === undefined) {
             return
         }
 
@@ -123,6 +118,16 @@ export default class FopClosureServiceInfoService {
             return await this.fopClosureExtractService.attachExtract(applicationId, fileContent)
         } catch (err) {
             this.logger.error('Failed to save the EDR extract', { err, applicationId })
+
+            return
+        }
+    }
+
+    private async getExtractSafe(code: number, applicationId: string): Promise<string | undefined> {
+        try {
+            return await this.fopClosureExtractService.getExtract(code, this.config.providers.edr.requestTimeoutMs)
+        } catch (err) {
+            this.logger.error('Failed to get the EDR extract', { err, applicationId })
 
             return
         }

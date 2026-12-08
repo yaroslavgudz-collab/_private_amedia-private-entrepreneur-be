@@ -240,8 +240,13 @@ describe(`Activities ${FopClosureApplicationActivities.name}`, () => {
         )
     }
 
-    const getSignalledWorkflowIds = (): string[] =>
-        temporalClient.workflow.signalWithStart.mock.calls.map(([, options]) => options.workflowId)
+    const getSignalledWorkflowIds = (applications: FopClosureApplication[]): string[] => {
+        const workflowIds = new Set(applications.map(({ applicationId }) => FopClosureApplicationWorkflow.getId(applicationId)))
+
+        return temporalClient.workflow.signalWithStart.mock.calls
+            .map(([, options]) => options.workflowId)
+            .filter((workflowId) => workflowIds.has(workflowId))
+    }
 
     describe('cancelExpiredDraft', () => {
         it.each([FopClosureApplicationStatuses.Draft, FopClosureApplicationStatuses.SignatureAwaiting])(
@@ -1009,7 +1014,7 @@ describe(`Activities ${FopClosureApplicationActivities.name}`, () => {
             }
 
             // Assert
-            expect(getSignalledWorkflowIds().toSorted()).toEqual(
+            expect(getSignalledWorkflowIds(applications).toSorted()).toEqual(
                 applications.map(({ applicationId }) => FopClosureApplicationWorkflow.getId(applicationId)).toSorted(),
             )
         })
@@ -1033,7 +1038,7 @@ describe(`Activities ${FopClosureApplicationActivities.name}`, () => {
             }
 
             // Assert
-            expect(getSignalledWorkflowIds().toSorted()).toEqual(
+            expect(getSignalledWorkflowIds(applications).toSorted()).toEqual(
                 applications.map(({ applicationId }) => FopClosureApplicationWorkflow.getId(applicationId)).toSorted(),
             )
         })

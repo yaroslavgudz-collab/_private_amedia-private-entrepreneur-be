@@ -1,6 +1,9 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
+
 import { DateTime } from 'luxon'
 
 import { Cursor, QueryOptions, Types, sanitizeFilter, trusted } from '@diia-inhouse/db'
+import { AlsData, StatusHistoryItem } from '@diia-inhouse/types'
 import type { Utils } from '@diia-inhouse/utils'
 
 import FopClosureApplicationModel from '#models/fopClosureApplication.js'
@@ -14,6 +17,7 @@ import {
     FopClosureApplicationExpiredReasonCode,
     FopClosureApplicationFinishedStatuses,
     FopClosureApplicationReasonCodes,
+    FopClosureApplicationStatus,
     FopClosureApplicationStatuses,
 } from '#models/fopClosureApplication.types.js'
 
@@ -29,7 +33,10 @@ export default class FopClosureApplicationRepository {
         [FopClosureApplicationStatuses.SignatureAwaiting]: FopClosureApplicationReasonCodes.CancelledSignatureAwaiting,
     } as const
 
-    constructor(private readonly utils: Utils) {}
+    constructor(
+        private readonly utils: Utils,
+        private readonly asyncLocalStorage: AsyncLocalStorage<AlsData>,
+    ) {}
 
     async createDraft(userIdentifier: string, dataId: Types.ObjectId, rfId: number): Promise<FopClosureApplication> {
         const applicationId = this.utils.random.generateUUID()
@@ -41,7 +48,7 @@ export default class FopClosureApplicationRepository {
             userIdentifier,
             status,
             statusDate: now,
-            statusHistory: [{ status, date: now }],
+            statusHistory: [this.getStatusHistoryItem(status, now)],
             dataId,
             rfId,
         })
@@ -86,7 +93,7 @@ export default class FopClosureApplicationRepository {
         const update =
             expectedStatus === status
                 ? { $set: { applicationFileId } }
-                : { $set: { status, statusDate: now, applicationFileId }, $push: { statusHistory: { status, date: now } } }
+                : { $set: { status, statusDate: now, applicationFileId }, $push: { statusHistory: this.getStatusHistoryItem(status, now) } }
 
         return FopClosureApplicationModel.findOneAndUpdate(
             sanitizeFilter({ userIdentifier, applicationId, status: expectedStatus }),
@@ -101,7 +108,7 @@ export default class FopClosureApplicationRepository {
 
         return FopClosureApplicationModel.findOneAndUpdate(
             sanitizeFilter({ userIdentifier, applicationId, applicationFileId, status: FopClosureApplicationStatuses.SignatureAwaiting }),
-            { $set: { status, statusDate: now, submittedAt: now }, $push: { statusHistory: { status, date: now } } },
+            { $set: { status, statusDate: now, submittedAt: now }, $push: { statusHistory: this.getStatusHistoryItem(status, now) } },
             { returnDocument: 'after' },
         ).lean<FopClosureApplication>()
     }
@@ -129,7 +136,7 @@ export default class FopClosureApplicationRepository {
             sanitizeFilter({ applicationId, status: FopClosureApplicationStatuses.Sending }),
             {
                 $set: { status, statusDate: now, opId },
-                $push: { statusHistory: { status, date: now } },
+                $push: { statusHistory: this.getStatusHistoryItem(status, now) },
             },
             { returnDocument: 'before' },
         ).lean<FopClosureApplication>()
@@ -151,7 +158,7 @@ export default class FopClosureApplicationRepository {
             sanitizeFilter({ applicationId, status: FopClosureApplicationStatuses.Sending }),
             {
                 $set: { status, statusDate: now, ...(rejectionReason && { rejectionReason }) },
-                $push: { statusHistory: { status, date: now } },
+                $push: { statusHistory: this.getStatusHistoryItem(status, now) },
             },
             { returnDocument: 'before' },
         ).lean<FopClosureApplication>()
@@ -165,7 +172,7 @@ export default class FopClosureApplicationRepository {
             sanitizeFilter({ applicationId, status: FopClosureApplicationStatuses.Sending }),
             {
                 $set: { status, statusDate: now, reasonCode },
-                $push: { statusHistory: { status, date: now } },
+                $push: { statusHistory: this.getStatusHistoryItem(status, now) },
             },
             { returnDocument: 'before' },
         ).lean<FopClosureApplication>()
@@ -181,7 +188,7 @@ export default class FopClosureApplicationRepository {
             {
                 $set: { status, statusDate: now, reasonCode },
                 $unset: { applicationFileId: 1, extractFileId: 1, dataId: 1 },
-                $push: { statusHistory: { status, date: now } },
+                $push: { statusHistory: this.getStatusHistoryItem(status, now) },
             },
             { returnDocument: 'before' },
         ).lean<FopClosureApplication>()
@@ -256,9 +263,15 @@ export default class FopClosureApplicationRepository {
             {
                 $set: { status, statusDate: now, reasonCode },
                 $unset: { applicationFileId: 1, dataId: 1 },
-                $push: { statusHistory: { status, date: now } },
+                $push: { statusHistory: this.getStatusHistoryItem(status, now) },
             },
             { returnDocument: 'before' },
         ).lean<FopClosureApplication>()
+    }
+
+    private getStatusHistoryItem(status: FopClosureApplicationStatus, date: Date): StatusHistoryItem<FopClosureApplicationStatus> {
+        const traceId = this.asyncLocalStorage.getStore()?.logData?.traceId
+
+        return { status, date, ...(traceId ? { traceId } : {}) }
     }
 }

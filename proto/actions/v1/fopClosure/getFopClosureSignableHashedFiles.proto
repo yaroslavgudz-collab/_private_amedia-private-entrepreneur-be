@@ -8,6 +8,7 @@ option java_package = "ua.gov.diia.privateentrepreneurservice";
 message GetFopClosureSignableHashedFilesReq {
   string applicationId = 1;
   string processId = 2;
+  /** Whether the device supports nfc*/
   optional bool nfc = 3;
 }
 

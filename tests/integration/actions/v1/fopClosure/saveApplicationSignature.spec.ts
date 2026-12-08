@@ -200,6 +200,7 @@ describe(`Action ${SaveApplicationSignatureAction.name}`, () => {
                 FopClosureApplicationStatuses.SignatureAwaiting,
                 FopClosureApplicationStatuses.Sending,
             ])
+            expect(application?.statusHistory.at(-1)?.traceId).toEqual(expect.any(String))
             expect((await fopClosureApplicationDataRepository.getSafe(draft.dataId!))?.signedItems).toEqual<SignedItem[]>(
                 getSignedItems(applicationId),
             )

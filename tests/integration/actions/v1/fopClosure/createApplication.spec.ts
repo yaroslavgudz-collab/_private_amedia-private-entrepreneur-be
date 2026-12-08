@@ -147,6 +147,9 @@ describe(`Action ${CreateApplicationAction.name}`, () => {
 
             expect(result).toEqual<ActionResult>({ nextStep: NextSteps.ApplicationClosureContacts, applicationId: draft.applicationId })
             expect(draft).toMatchObject({ status: FopClosureApplicationStatuses.Draft, rfId })
+            expect(draft.statusHistory).toEqual([
+                { status: FopClosureApplicationStatuses.Draft, date: expect.any(Date), traceId: expect.any(String) },
+            ])
             expect(await fopClosureApplicationDataRepository.getSafe(draft.dataId!)).toEqual<ApplicationData>(getApplicationData(session))
             expect(edrProvider.checkSubjectAutoStop).toHaveBeenCalledExactlyOnceWith(session.user.itn)
             expectWorkflowStarted(draft.applicationId)
