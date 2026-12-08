@@ -246,6 +246,9 @@ cp results.json logs/results-full.json && node report.mjs     # results.md
 Прогін 08.12.2026: **130 кейсів, 130 ✅, 0 ❌, 0 ⏭** з першого разу, без повторів. Живі екрани й PDF: 4 / 4 ✅.
 Регресій після перенесення немає.
 
+Повторний прогін 09.12.2026 (перед МР, після правок proto `Req` / `Res`, `traceId` у `statusHistory`, рефакторингу
+`serviceInfo.ts`): **130 кейсів, 130 ✅, 0 ❌, 0 ⏭**, `npm test` — 261 / 261. Лог — `infra/fop-closure-e2e/logs/run-full.log`.
+
 - `npm test`: 12 файлів, 256 / 256 (як у старому репо).
 - Детермінізм workflow на історії прогону: `npm run workflows:determinism` — 13 / 13.
 - Відмінності від старого прогону: лише regex валідації телефону й email у JSON контактів — їх дають новіші

@@ -173,3 +173,35 @@ push «Заяву відхилено» і processCode «Ви вже подали
    вимагається, лише якщо цього потребує схема Дія.Підпису, як на домашньому екрані (C9).
 9. `errorMessage` під час подачі: у v5 повтор, як після таймауту, у нас — одразу `expired` (`sending_failed`)
    без повторів (відповідь ПМ 04.12.2026, `_private_amedia-fop-closure-be/docs/ba-questions-v5.md`).
+
+---
+
+## Звірка коду з доками v40 (09.12.2026)
+
+**Де:** SDD / Component / Sequence v40 (07.12.2026, `diia-sdd-component-sequence/fop-closure/`) ↔ код цього репо.
+
+**Збігається:** 9 операцій, HTTP-шляхи, `force` у скасуванні, статуси, переходи й `reasonCode`; таймери й TTL
+(`FOP_CLOSURE_*`: чернетка 24 год, бюджет подачі 24 год, інтервал 1 год, closed 30 днів, 5 років, чернетки 48 год,
+пачка 50, дані 72 год / 31 день, файли 35 днів, ЄДР 10 / 30 / 30 с); чотири події ЄДР і їхні коди; workflow
+(`fop-closure-{applicationId}`, `REJECT_DUPLICATE`, сигнали `applicationSigned` / `applicationCancelled`, подача з
+`scheduleToCloseTimeout` = залишок бюджету, одна спроба виписки); розклад (щогодини, Europe/Kyiv, `SKIP`,
+`catchupWindow` 1 год, 10 хв без повторів); блокування `fop_closure_application_{applicationId}` 30 с і
+платформене блокування `CreateApplication`; індекси (Component §10.3); EncryptedStorage; сповіщення.
+
+**Розбіжності:**
+
+1. 🟢 **Назви.** Доки: сервіс `amedia-fop-closure-be`, `taskQueue` = `amedia-fop-closure-be`, RPC без префікса
+   (`GetServiceInfo`). Код: репо `private-entrepreneur`, черга з `TEMPORAL_TASK_QUEUE` (за замовчуванням назва
+   сервісу), RPC з префіксом (`GetFopClosureServiceInfo`). Наслідок переносу в спільний репо 5 послуг; у доках
+   оновити назви (Component §6, §9; Sequence §2, усі «Контракт»).
+2. 🟡 **П'ята задача розкладу.** Код: крім чотирьох задач Component §9 є `expireUnconfirmedApplications` — заява в
+   `sending` понад 26 год (`FOP_CLOSURE_UNCONFIRMED_SENDING_AGE`) переходить у `expired` (`sending_unconfirmed`)
+   з push. Страховка, якщо workflow заяви втрачено й сигнал розкладу не допоміг. Доки її не мають (Component §5.6,
+   §6 C-12 / C-18, §9; Sequence §4.11, рис. 11б). Код попереду: додати в доки або прибрати з коду.
+3. 🟡 **Retry policy «інших activities».** Доки (Component §9): `startToCloseTimeout` 10 с, до 3 спроб з
+   інтервалом 1–5 с. Код (`activityProxies.ts`, `lifecycleActivities`): 10 с, `scheduleToCloseTimeout` 24 год,
+   інтервал 1 с з коефіцієнтом 2 до 1 год, без ліміту спроб. Тобто зміна статусу після результату повторюється
+   до доби, а не 3 рази. Вирішити, що правильно: доки або код.
+4. 🟢 **Заява вже не в `sending` на подачі.** Доки (Component §9): одразу `expireApplication` (`sending_failed`). Код:
+   workflow завершується без `expireApplication`. Результат однаковий: CAS `expireApplication` за статусом `sending`
+   однаково не спрацював би.
