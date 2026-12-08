@@ -5,6 +5,8 @@ import TestKit from '@diia-inhouse/test'
 import GetFinalScreenAction from '#actions/v1/fopClosure/getFinalScreen.js'
 import { ActionResult } from '#actions/v1/fopClosure/getFinalScreen.types.js'
 
+import { FinalScreenCodes } from '#services/fopClosure/fopClosure.types.js'
+
 import {
     getExpectedFinalScreenBlock,
     getExpectedFinalScreenBottomGroup,
@@ -12,7 +14,7 @@ import {
 } from '#tests/utils/designSystem/fopClosure.js'
 import { getApp } from '#tests/utils/getApp.js'
 
-import { FopClosureCode, PrivateEntrepreneurServicePublicClient } from '#generated/index.js'
+import { PrivateEntrepreneurServicePublicClient } from '#generated/index.js'
 
 const anyApplicationId = '11111111-1111-1111-1111-111111111111'
 
@@ -42,7 +44,7 @@ describe(`Action ${GetFinalScreenAction.name}`, () => {
 
         // Act
         const result = await privateEntrepreneurServiceClient.getFopClosureFinalScreen(
-            { applicationId: anyApplicationId, code: FopClosureCode.FOP_closure_success },
+            { applicationId: anyApplicationId, code: FinalScreenCodes.FopClosureSuccess },
             clientCallOptions({ session }),
         )
 
@@ -56,7 +58,7 @@ describe(`Action ${GetFinalScreenAction.name}`, () => {
 
         // Act
         const result = await privateEntrepreneurServiceClient.getFopClosureFinalScreen(
-            { applicationId: '00000000-0000-0000-0000-000000000000', code: FopClosureCode.FOP_closure_success },
+            { applicationId: '00000000-0000-0000-0000-000000000000', code: FinalScreenCodes.FopClosureSuccess },
             clientCallOptions({ session }),
         )
 
@@ -71,7 +73,7 @@ describe(`Action ${GetFinalScreenAction.name}`, () => {
         // Act & Assert
         await expect(
             privateEntrepreneurServiceClient.getFopClosureFinalScreen(
-                { applicationId: '', code: FopClosureCode.FOP_closure_success },
+                { applicationId: '', code: FinalScreenCodes.FopClosureSuccess },
                 clientCallOptions({ session }),
             ),
         ).rejects.toMatchObject({ message: expect.stringContaining('validation') })

@@ -1,16 +1,19 @@
 syntax = "proto3";
 
-package ua.gov.diia.privateentrepreneurservice.fop_closure;
-
-import "actions/v1/fopClosure/types.proto";
+package ua.gov.diia.privateentrepreneurservice;
 
 option java_multiple_files = true;
-option java_package = "ua.gov.diia.privateentrepreneurservice.fopclosure";
+option java_package = "ua.gov.diia.privateentrepreneurservice";
 
 message GetFopClosureSignableHashedFilesRequest {
   string applicationId = 1;
   string processId = 2;
   optional bool nfc = 3;
+}
+
+message FopClosureHashedFile {
+  string fileName = 1;
+  string fileHash = 2;
 }
 
 message GetFopClosureSignableHashedFilesResponse {

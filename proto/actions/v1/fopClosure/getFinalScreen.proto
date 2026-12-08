@@ -1,13 +1,11 @@
 syntax = "proto3";
 
-package ua.gov.diia.privateentrepreneurservice.fop_closure;
-
-import "actions/v1/fopClosure/types.proto";
+package ua.gov.diia.privateentrepreneurservice;
 
 option java_multiple_files = true;
-option java_package = "ua.gov.diia.privateentrepreneurservice.fopclosure";
+option java_package = "ua.gov.diia.privateentrepreneurservice";
 
 message GetFopClosureFinalScreenRequest {
   string applicationId = 1;
-  FopClosureCode code = 2;
+  string code = 2;
 }

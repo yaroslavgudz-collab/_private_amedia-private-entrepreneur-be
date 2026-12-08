@@ -1,9 +1,9 @@
 syntax = "proto3";
 
-package ua.gov.diia.privateentrepreneurservice.fop_closure;
+package ua.gov.diia.privateentrepreneurservice;
 
 option java_multiple_files = true;
-option java_package = "ua.gov.diia.privateentrepreneurservice.fopclosure";
+option java_package = "ua.gov.diia.privateentrepreneurservice";
 
 message GetFopClosureServiceInfoRequest {
   optional bool nfc = 1;
