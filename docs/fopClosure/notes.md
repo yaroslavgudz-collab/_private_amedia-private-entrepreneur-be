@@ -35,7 +35,7 @@
   30.11.2026), але ЄДР може провести припинення й після нього. ЄДР і ПМ 03.12.2026: якщо перша подача
   пройшла, повторна не пройде; окремої обробки не робимо (`docs/fopClosure/ba-questions.md`). Перевірити на тестовому
   ЄДР (D4 у `_private_amedia-fop-closure-be/docs/code-docs-refactoring.md`). 07.12.2026 ревюер і ПМ: ризик прийнято, автоматичної обробки
-  немає, вирішується вручну через адміністратора ЄДР (R2-1 у `docs/fopClosure/docs-refactoring.md`, доки v38);
+  немає, вирішується вручну через адміністратора ЄДР (R2-1 у `_private_amedia-fop-closure-be/docs/docs-refactoring.md`, доки v38);
 - `docNumber` «б/н» — константа `EdrRegisterAutoStopDocumentNumbers` у `src/providers/edr/types.ts` з
   `oxlint-disable-next-line @diia-inhouse/locale/no-hardcoded-cyrillic`, як тексти для ЄДРВВ у ветеранів
   (`veteranExtract/result.types.ts`): це значення для зовнішнього реєстру, а не текст для користувача.
@@ -143,7 +143,7 @@ Confluence немає (TODO в `signature.ts`). Нижче — історія.
 старші за 48 годин, яких не скасував таймер workflow (workflow впав чи не стартував), і шле workflow
 сигнал. У тому ж запуску, незалежно, переводить у `closed` заяви `accepted` / `rejected` / `expired`,
 старші за `FOP_CLOSURE_APPLICATION_CLOSED` (30 днів): workflow заяви більше не чекає цих 30 днів
-(`docs/fopClosure/sdd-sequence-component-upt.md`). З 03.12.2026 (рев'ю, п.4 і п.13) ще дві задачі:
+(`_private_amedia-fop-closure-be/docs/sdd-sequence-component-upt.md`). З 03.12.2026 (рев'ю, п.4 і п.13) ще дві задачі:
 `resumeSendingApplications` — заяви в `sending` довше за `FOP_CLOSURE_RETRY_INTERVAL` (1 год) отримують
 `signalWithStart` `applicationSigned` (RejectDuplicate); `cleanupFinishedApplications` — `closed` /
 `cancelled`, старші за `FOP_CLOSURE_CLOSED_RETENTION_YEARS` (5 років), видаляються повністю. Усі задачі
