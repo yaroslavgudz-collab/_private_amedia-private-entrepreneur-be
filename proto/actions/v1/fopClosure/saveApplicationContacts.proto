@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package ua.gov.diia.privateentrepreneurservice.fop_closure;
+
+import "actions/v1/fopClosure/types.proto";
+
+option java_multiple_files = true;
+option java_package = "ua.gov.diia.privateentrepreneurservice.fopclosure";
+
+message SaveFopClosureApplicationContactsRequest {
+  string applicationId = 1;
+  string phoneNumber = 2;
+  string email = 3;
+}
+
+message SaveFopClosureApplicationContactsResponse {
+  optional FopClosureNextStep nextStep = 1;
+  optional int32 processCode = 2;
+}

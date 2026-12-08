@@ -3,6 +3,7 @@ import { BaseConfig } from '@diia-inhouse/diia-app'
 import { QueueConnectionType, QueueTypes } from '@diia-inhouse/diia-queue'
 import { EnvService } from '@diia-inhouse/env'
 import { RedisOptions } from '@diia-inhouse/redis'
+import { DurationMs, DurationS } from '@diia-inhouse/types'
 import { TemporalConfig } from '@diia-inhouse/workflow'
 
 import serviceRulesConfig from '#configs/queue.js'
@@ -49,7 +50,17 @@ export default async (envService: EnvService, serviceName: string) =>
             maxReceiveMessageLength: EnvService.getVar('GRPC_SERVER_MAX_RECEIVE_MESSAGE_LENGTH', 'number', 1024 * 1024 * 4),
         },
 
-        grpc: {},
+        grpc: {
+            authServiceAddress: EnvService.getVar('GRPC_AUTH_SERVICE_ADDRESS', 'string'),
+            diiaSignatureServiceAddress: EnvService.getVar('GRPC_DIIA_SIGNATURE_SERVICE_ADDRESS', 'string'),
+            fileServiceAddress: EnvService.getVar('GRPC_FILE_SERVICE_ADDRESS', 'string'),
+            supergenServiceAddress: EnvService.getVar('GRPC_SUPERGEN_SERVICE_ADDRESS', 'string'),
+            userServiceAddress: EnvService.getVar('GRPC_USER_SERVICE_ADDRESS', 'string'),
+        },
+
+        auth: {
+            jwk: await envService.getSecret('JWE_SECRET_DATA_JWK'),
+        },
 
         temporal: {
             address: EnvService.getVar('TEMPORAL_ADDRESS', 'string', 'localhost:7233'),
@@ -79,6 +90,70 @@ export default async (envService: EnvService, serviceName: string) =>
         store: {
             readWrite: EnvService.getVar('STORE_READ_WRITE_OPTIONS', 'object') as RedisOptions,
             readOnly: EnvService.getVar('STORE_READ_ONLY_OPTIONS', 'object') as RedisOptions,
+        },
+
+        /**
+         * TODO: погодити всі значення fopClosure та providers
+         */
+        fopClosure: {
+            publicServiceCode: 'fopClosure',
+            application: {
+                /** Час життя чернетки ("draft" / "signatureAwaiting") від «Розпочати»; потім таймер workflow скасовує її (cancelled_by_system) */
+                draftTtlMs: DurationMs.Hour * EnvService.getVar('FOP_CLOSURE_DRAFT_TTL', 'number', 24),
+                /** Резервний час зберігання зашифрованих даних заявки (ПІБ, РНОКПП, контакти, hashes, підпис), рахується від створення чернетки: чернетка до 24 год + подача до 24 год + запас */
+                applicationDataTtlMs: DurationMs.Hour * EnvService.getVar('FOP_CLOSURE_APPLICATION_DATA_TTL', 'number', 72),
+                /** К-ть днів зберігання даних заяви у EncryptedStorage для картки домашнього екрана, рахується від "accepted" / "rejected" / "expired" (з запасом до "closed") */
+                resultDataTtlMs: DurationMs.Day * EnvService.getVar('FOP_CLOSURE_APPLICATION_RESULT_DATA_TTL', 'number', 31),
+                /** Час від переходу в "sending", протягом якого пробуємо подати заяву в ЄДР; після нього заява переходить у "expired" (sending_failed / sending_unconfirmed) */
+                statusTimeExpiredMs: DurationMs.Hour * EnvService.getVar('FOP_CLOSURE_STATUS_TIME_EXPIRED', 'number', 24),
+                /** Інтервал між повторними спробами подачі в ЄДР після технічної помилки (errorMessage не повторюється); заяви в "sending", старші за нього, розклад передає workflow повторно */
+                retryIntervalMs: DurationMs.Hour * EnvService.getVar('FOP_CLOSURE_RETRY_INTERVAL', 'number', 1),
+                /** К-ть днів, після яких щогодинний розклад переводить заяву зі статусу "accepted" / "rejected" / "expired" у "closed" (зникає з домашнього екрана, видаляються PDF заяви, виписка й дані) */
+                statusTimeClosedMs: DurationMs.Day * EnvService.getVar('FOP_CLOSURE_APPLICATION_CLOSED', 'number', 30),
+                /** К-ть років, після яких щогодинний розклад остаточно видаляє записи "closed" / "cancelled" (рахується від statusDate) */
+                closedRetentionYears: EnvService.getVar('FOP_CLOSURE_CLOSED_RETENTION_YEARS', 'number', 5),
+                /** Вік чернетки, після якого щогодинний розклад скасовує її (cancelled_by_system), якщо її не скасував таймер workflow */
+                outdatedDraftAgeMs: DurationMs.Hour * EnvService.getVar('FOP_CLOSURE_OUTDATED_DRAFT_AGE', 'number', 48),
+                /** Вік заяви в "sending" (від переходу в "sending"), після якого щогодинний розклад переводить її в "expired" (sending_unconfirmed), якщо workflow її не завершив: бюджет подачі 24 год + запас 2 год, щоб не перебити живий workflow */
+                unconfirmedSendingAgeMs: DurationMs.Hour * EnvService.getVar('FOP_CLOSURE_UNCONFIRMED_SENDING_AGE', 'number', 26),
+                /** К-ть заяв, які щогодинний розклад читає з БД за один запит; розклад іде пачками, доки заяви не закінчаться */
+                batchDocumentsSize: EnvService.getVar('FOP_CLOSURE_BATCH_DOCUMENTS_SIZE', 'number', 50),
+                /** К-ть днів резервного зберігання PDF заяви й виписки у File Service, якщо їх не видалило скасування чи "closed" */
+                fileTtlS: DurationS.Day * EnvService.getVar('FOP_CLOSURE_FILE_TTL', 'number', 35),
+                /** Назва PDF-файлу заяви (до назви додається "<FOP_CLOSURE_PDF_FILE_NAME>-{applicationId}.pdf") */
+                applicationFileName: EnvService.getVar('FOP_CLOSURE_PDF_FILE_NAME', 'string', 'fop-closure-application'),
+                /** Назва PDF-файлу виписки ЄДР «Виписка про закриття ФОП» (до назви додається "<FOP_CLOSURE_EXTRACT_FILE_NAME>-{applicationId}.pdf") */
+                extractFileName: EnvService.getVar('FOP_CLOSURE_EXTRACT_FILE_NAME', 'string', 'fop-closure-extract'),
+            },
+            /**
+             * TODO: the document name and the recipient are not known yet (docs/fopClosure/ba-questions.md)
+             */
+            signature: {
+                documents: [EnvService.getVar('FOP_CLOSURE_SIGNATURE_DOCUMENT_NAME', 'string', 'fop-closure-application')],
+                recipient: {
+                    name: EnvService.getVar('FOP_CLOSURE_SIGNATURE_RECIPIENT_NAME', 'string', 'recipient'),
+                    address: EnvService.getVar('FOP_CLOSURE_SIGNATURE_RECIPIENT_ADDRESS', 'string', 'address'),
+                },
+                skipSignatureVerification: !envService.isProd() && EnvService.getVar('SKIP_SIGNATURE_VERIFICATION', 'boolean', false),
+            },
+        },
+
+        providers: {
+            edr: {
+                /** Тайм-аут запитів до ЄДР у запиті користувача (ms): пошук ФОП, перевірка можливості реєстраційної дії */
+                requestTimeoutMs: EnvService.getVar('FOP_CLOSURE_EDR_EXTERNAL_TIMEOUT', 'number', DurationMs.Second * 10),
+                /**
+                 * Тайм-аут подачі заяви `register-auto-stop` (ms). Подача йде у фоновому workflow, тож чекаємо довше,
+                 * як ветерани (ЄДРВВ, 25 с) і будівельне повідомлення (ЄДЕССБ, 30 с). Має бути меншим за
+                 * `startToCloseTimeout` activity `submitApplication` у workflow (1 хв)
+                 */
+                submissionTimeoutMs: EnvService.getVar('FOP_CLOSURE_EDR_SUBMISSION_TIMEOUT', 'number', DurationMs.Second * 30),
+                /**
+                 * Тайм-аут отримання виписки `operation-extract` (ms). Виписку отримує фоновий workflow, тож чекаємо, як на подачу.
+                 * Має бути меншим за `startToCloseTimeout` activity `fetchExtract` у workflow (1 хв)
+                 */
+                extractTimeoutMs: EnvService.getVar('FOP_CLOSURE_EDR_EXTRACT_TIMEOUT', 'number', DurationMs.Second * 30),
+            },
         },
 
         rabbit: {

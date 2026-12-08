@@ -1,0 +1,241 @@
+import { clientCallOptions } from '@diia-inhouse/diia-app'
+
+import { Types } from '@diia-inhouse/db'
+import { SupergenClient } from '@diia-inhouse/super-gen-client'
+import TestKit from '@diia-inhouse/test'
+import { UserSession } from '@diia-inhouse/types'
+
+import GetConfirmationScreenAction from '#actions/v1/fopClosure/getConfirmationScreen.js'
+import { ActionResult } from '#actions/v1/fopClosure/getConfirmationScreen.types.js'
+
+import { ProcessCodes } from '#services/fopClosure/fopClosure.types.js'
+
+import { FopClosureApplication, FopClosureApplicationStatuses } from '#models/fopClosureApplication.types.js'
+import { ApplicationData } from '#models/fopClosureApplicationData.types.js'
+
+import { dbUtils, findApplication } from '#tests/utils/dbUtils.js'
+import {
+    getExpectedClosedTopGroup,
+    getExpectedConfirmationBottomGroup,
+    getExpectedContactsBlock,
+    getExpectedPersonalDataBlock,
+    getExpectedTitleCentralizedMlc,
+} from '#tests/utils/designSystem/fopClosure.js'
+import { getExpectedProcessCodeView } from '#tests/utils/designSystem/shared.js'
+import { getApp } from '#tests/utils/getApp.js'
+
+import { PrivateEntrepreneurServicePublicClient } from '#generated/index.js'
+import FopClosureApplicationDataRepository from '#repositories/fopClosureApplicationData.js'
+
+const applicationNotFoundMessage = 'Application not found'
+const dataNotFoundMessage = 'Application data not found'
+const applicationFileId = 'application-pdf-file-id'
+const storedPhoneNumber = '+380950050505'
+const storedEmail = 'applicant@example.com'
+const storedApplicationData: ApplicationData = {
+    lastName: 'Datalastname',
+    firstName: 'Datafirstname',
+    middleName: 'Datamiddlename',
+    rnokpp: '0987654321',
+    phoneNumber: storedPhoneNumber,
+    email: storedEmail,
+}
+
+function getApplicationData(session: UserSession, overrides: Partial<ApplicationData> = {}): ApplicationData {
+    const { lName, fName, mName, itn, phoneNumber, email } = session.user
+
+    return { lastName: lName, firstName: fName, middleName: mName, rnokpp: itn, phoneNumber, email, ...overrides }
+}
+
+describe(`Action ${GetConfirmationScreenAction.name}`, () => {
+    let app: Awaited<ReturnType<typeof getApp>>
+    let privateEntrepreneurServiceClient: PrivateEntrepreneurServicePublicClient
+    let fopClosureApplicationDataRepository: FopClosureApplicationDataRepository
+    let supergenClient: SupergenClient
+    let testKit: TestKit
+    let cleanupIds: string[] = []
+    let cleanupDataIds: Types.ObjectId[] = []
+
+    beforeAll(async () => {
+        app = await getApp()
+        testKit = app.container.resolve('testKit')
+        privateEntrepreneurServiceClient = app.container.resolve('privateEntrepreneurServiceClient')
+        fopClosureApplicationDataRepository = app.container.resolve<FopClosureApplicationDataRepository>(
+            'fopClosureApplicationDataRepository',
+        )
+        supergenClient = app.container.resolve<SupergenClient>('supergenClient')
+    })
+
+    beforeEach(() => {
+        cleanupIds = []
+        cleanupDataIds = []
+    })
+
+    afterEach(async () => {
+        await dbUtils(app).fopClosureApplication.cleanupBy('applicationId', cleanupIds)
+        await Promise.all(cleanupDataIds.map(async (dataId) => await fopClosureApplicationDataRepository.remove(dataId)))
+    })
+
+    const seed = async (userIdentifier: string, overrides: Partial<FopClosureApplication> = {}): Promise<FopClosureApplication> => {
+        const seeded = await dbUtils(app).fopClosureApplication.seed.save({
+            userIdentifier,
+            status: FopClosureApplicationStatuses.SignatureAwaiting,
+            applicationFileId,
+            ...overrides,
+        })
+
+        cleanupIds.push(seeded.applicationId)
+
+        return seeded
+    }
+
+    const seedDraft = async (
+        userIdentifier: string,
+        data: ApplicationData,
+        overrides: Partial<FopClosureApplication> = {},
+    ): Promise<FopClosureApplication> => {
+        const dataId = await fopClosureApplicationDataRepository.create(data)
+
+        cleanupDataIds.push(dataId)
+
+        return await seed(userIdentifier, { dataId, ...overrides })
+    }
+
+    const getConfirmationScreen = async (session: UserSession, applicationId: string): Promise<ActionResult> =>
+        await privateEntrepreneurServiceClient.getFopClosureConfirmationScreen({ applicationId }, clientCallOptions({ session }))
+
+    describe('personal data', () => {
+        it('should render both blocks with the stored application data instead of the session', async () => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+
+            const draft = await seedDraft(session.user.identifier, storedApplicationData)
+
+            // Act
+            const result = await getConfirmationScreen(session, draft.applicationId)
+
+            // Assert
+            expect(result).toEqual<ActionResult>({
+                topGroup: getExpectedClosedTopGroup(),
+                body: [
+                    getExpectedTitleCentralizedMlc(),
+                    getExpectedPersonalDataBlock('Datalastname Datafirstname Datamiddlename', storedApplicationData.rnokpp),
+                    getExpectedContactsBlock(storedPhoneNumber, storedEmail),
+                ],
+                centeredBody: [],
+                bottomGroup: getExpectedConfirmationBottomGroup(),
+            })
+        })
+
+        it('should join the full name without a trailing space when the middle name is missing', async () => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+            const { lName, fName, itn } = session.user
+
+            const draft = await seedDraft(session.user.identifier, getApplicationData(session, { middleName: undefined }))
+
+            // Act
+            const result = await getConfirmationScreen(session, draft.applicationId)
+
+            // Assert
+            expect(result.body).toContainEqual(getExpectedPersonalDataBlock(`${lName} ${fName}`, itn))
+        })
+
+        it('should only read the application: the PDF is formed on «Далі» of the contacts screen', async () => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+
+            vi.spyOn(supergenClient, 'createPdf')
+
+            const application = await seedDraft(session.user.identifier, getApplicationData(session))
+
+            // Act
+            await getConfirmationScreen(session, application.applicationId)
+
+            // Assert
+            expect(supergenClient.createPdf).not.toHaveBeenCalled()
+            expect(await findApplication(application.applicationId)).toMatchObject({
+                status: FopClosureApplicationStatuses.SignatureAwaiting,
+                applicationFileId,
+            })
+        })
+    })
+
+    describe('access', () => {
+        it('should not return a draft that belongs to another user', async () => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+            const otherSession = testKit.session.getUserSession()
+
+            const draft = await seedDraft(otherSession.user.identifier, getApplicationData(otherSession))
+
+            // Act & Assert
+            await expect(getConfirmationScreen(session, draft.applicationId)).rejects.toMatchObject({
+                message: expect.stringContaining(applicationNotFoundMessage),
+            })
+        })
+
+        it('should reject an unknown applicationId', async () => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+
+            // Act & Assert
+            await expect(getConfirmationScreen(session, '00000000-0000-0000-0000-000000000000')).rejects.toMatchObject({
+                message: expect.stringContaining(applicationNotFoundMessage),
+            })
+        })
+
+        it(`should return ${ProcessCodes.ApplicationStatusChanged} processCode once the application is no longer a draft`, async () => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+
+            const application = await seedDraft(session.user.identifier, getApplicationData(session), {
+                status: FopClosureApplicationStatuses.Sending,
+            })
+
+            // Act
+            const result = await getConfirmationScreen(session, application.applicationId)
+
+            // Assert
+            expect(result).toEqual<ActionResult>(getExpectedProcessCodeView(ProcessCodes.ApplicationStatusChanged))
+        })
+
+        it(`should return ${ProcessCodes.ApplicationStatusChanged} processCode for a draft without confirmed contacts`, async () => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+
+            const draft = await seedDraft(session.user.identifier, getApplicationData(session), {
+                status: FopClosureApplicationStatuses.Draft,
+                applicationFileId: undefined,
+            })
+
+            // Act
+            const result = await getConfirmationScreen(session, draft.applicationId)
+
+            // Assert
+            expect(result).toEqual<ActionResult>(getExpectedProcessCodeView(ProcessCodes.ApplicationStatusChanged))
+        })
+
+        it('should reject a draft without the application data', async () => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+
+            const draft = await seed(session.user.identifier)
+
+            // Act & Assert
+            await expect(getConfirmationScreen(session, draft.applicationId)).rejects.toMatchObject({
+                message: expect.stringContaining(dataNotFoundMessage),
+            })
+        })
+
+        it('should reject an empty applicationId before reaching the handler', async () => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+
+            // Act & Assert
+            await expect(getConfirmationScreen(session, '')).rejects.toMatchObject({
+                message: expect.stringContaining('validation'),
+            })
+        })
+    })
+})

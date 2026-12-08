@@ -1,0 +1,120 @@
+{
+    "topGroup": [
+        {
+            "navigationPanelMlcV2": {
+                "componentId": "navigation_panel",
+                "isClosed": false,
+                "iconLeft": {
+                    "code": "back",
+                    "accessibilityDescription": "Назад",
+                    "action": {
+                        "type": "back"
+                    }
+                },
+                "title": "Автоматичне закриття ФОП",
+                "iconRight": {
+                    "code": "whiteFaq",
+                    "accessibilityDescription": "FAQ",
+                    "action": {
+                        "type": "faq"
+                    }
+                }
+            }
+        }
+    ],
+    "body": [
+        {
+            "titleLabelMlc": {
+                "label": "Автоматичне закриття ФОП",
+                "componentId": "title_label",
+                "paddingMode": {
+                    "side": "medium",
+                    "top": "medium"
+                }
+            }
+        },
+        {
+            "tableBlockOrgV2": {
+                "componentId": "table_block",
+                "paddingMode": {
+                    "side": "medium",
+                    "top": "large"
+                },
+                "chipStatusAtm": {
+                    "code": "blue",
+                    "name": "ОЧІКУЄ ПІДПИСУ",
+                    "type": "blue",
+                    "componentId": "chip_status"
+                },
+                "tableMainHeadingMlc": {
+                    "label": "Заява від 8 грудня 2026, 11:15",
+                    "componentId": "table_main_heading",
+                    "paddingMode": {
+                        "side": "none",
+                        "top": "none"
+                    }
+                },
+                "items": [
+                    {
+                        "tableItemVerticalMlc": {
+                            "label": "ПІБ:",
+                            "value": "Тестовий Тест Тестович",
+                            "componentId": "table_item_vertical",
+                            "paddingMode": {
+                                "side": "none",
+                                "top": "none"
+                            }
+                        }
+                    },
+                    {
+                        "tableItemVerticalMlc": {
+                            "label": "Податковий номер (РНОКПП):",
+                            "value": "1835726237",
+                            "componentId": "table_item_vertical_2",
+                            "paddingMode": {
+                                "side": "none",
+                                "top": "none"
+                            }
+                        }
+                    }
+                ],
+                "attentionIconMessageMlc": {
+                    "smallIconAtm": {
+                        "code": "ellipseInfo",
+                        "accessibilityDescription": "Інформація",
+                        "componentId": "small_icon"
+                    },
+                    "text": "Для закриття ФОП підпишіть заяву протягом 24 годин для відправки її до реєстру",
+                    "backgroundMode": "note",
+                    "componentId": "attention_icon_message",
+                    "paddingMode": {
+                        "side": "none",
+                        "top": "none"
+                    }
+                }
+            }
+        }
+    ],
+    "bottomGroup": [
+        {
+            "btnPrimaryDefaultAtm": {
+                "label": "Перейти до підпису",
+                "action": {
+                    "type": "application_closure_data",
+                    "resource": "3f1a10b8-fa00-48b4-94ee-f1e7266975ef"
+                },
+                "componentId": "btn_primary_default"
+            }
+        },
+        {
+            "btnPlainAtm": {
+                "label": "Скасувати заяву",
+                "action": {
+                    "type": "cancel_application_closure",
+                    "resource": "3f1a10b8-fa00-48b4-94ee-f1e7266975ef"
+                },
+                "componentId": "btn_plain"
+            }
+        }
+    ]
+}

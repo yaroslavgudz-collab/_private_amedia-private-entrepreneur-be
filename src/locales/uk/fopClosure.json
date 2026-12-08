@@ -1,0 +1,80 @@
+{
+    "topGroup.navigationPanelMlcV2.title": "Автоматичне закриття ФОП",
+    "topGroup.navigationPanelMlcV2.iconRight.accessibilityDescription": "FAQ",
+
+    "shared.body.titleLabelMlc.label": "Автоматичне закриття ФОП",
+    "shared.body.introTextBlockOrg.title": "Закрийте ваш ФОП автоматично без візитів до податкової",
+    "shared.body.introTextBlockOrg.attentionIconMessageMlc.text": "Після закриття ФОП подайте податкову звітність, сплатіть податки та за потреби закрийте банківський рахунок і анулюйте ліцензію",
+    "shared.attentionIconMessageMlc.smallIconAtm.accessibilityDescription": "Інформація",
+
+    "home.restriction.body.stubInfoMessageMlc.fopAlreadyClosed.title": "Послуга недоступна",
+    "home.restriction.body.stubInfoMessageMlc.fopAlreadyClosed.text": "За даними реєстру, ваш ФОП уже закрито. Повторно подавати заяву не потрібно.",
+    "home.restriction.body.stubInfoMessageMlc.missingIdentityDocuments.title": "Послуга недоступна",
+    "home.restriction.body.stubInfoMessageMlc.missingIdentityDocuments.text": "Відсутній документ, що посвідчує особу: ID-картка, закордонний паспорт або посвідка на проживання",
+    "home.restriction.body.stubInfoMessageMlc.missingNfc.title": "Послуга недоступна",
+    "home.restriction.body.stubInfoMessageMlc.missingNfc.text": "Необхідно створити Дія.Підпис, але на іншому пристрої — з підтримкою NFC для зчитування документів",
+
+    "home.restriction.body.stubInfoMessageMlc.iconAtm.accessibilityDescription": "Увага",
+
+    "home.application.chipStatusAtm.draft": "ОЧІКУЄ ЗАВЕРШЕННЯ",
+    "home.application.chipStatusAtm.signatureAwaiting": "ОЧІКУЄ ПІДПИСУ",
+    "home.application.chipStatusAtm.sending": "НАДСИЛАЄМО ЗАЯВУ",
+    "home.application.chipStatusAtm.accepted": "ГОТОВО",
+    "home.application.chipStatusAtm.rejected": "ВІДХИЛЕНО",
+    "home.application.chipStatusAtm.expired": "НЕ НАДІСЛАНО",
+
+    "home.application.tableMainHeadingMlc.label": "Заява від {{date}}",
+    "home.application.tableMainHeadingMlc.description.rejected": "Причина: {{reason}}",
+    "home.application.tableMainHeadingMlc.description.sendingFailed": "Причина: заяву не вдалося подати через технічну помилку. ФОП не закрито, подайте нову заяву.",
+    "home.application.tableMainHeadingMlc.description.sendingUnconfirmed": "Причина: ЄДР не відповів на запит. Можливо, ФОП уже закрито. Перш ніж подавати нову заяву, перевірте його статус у розділі «Підприємцю».",
+    "home.application.tableItemVerticalMlc.fullName": "ПІБ:",
+    "home.application.tableItemVerticalMlc.rnokpp": "Податковий номер (РНОКПП):",
+
+    "home.application.attentionIconMessageMlc.text.draft": "Для закриття ФОП підпишіть заяву протягом {{hours}} годин для відправки її до реєстру",
+    "home.application.attentionIconMessageMlc.text.accepted": "Після закриття ФОП подайте звітність, сплатіть податки, за потреби закрийте рахунок і анулюйте ліцензію. Виписку можна завантажити протягом {{days}} днів.",
+    "home.application.outlineButtonMlc.title": "Заява на закриття ФОП",
+    "home.application.outlineButtonMlc.iconLeft.accessibilityDescription": "PDF документ",
+    "home.application.outlineButtonMlc.extract.title": "Виписка про закриття ФОП",
+
+    "home.onboarding.body.stepsBlock.heading": "Як отримати послугу",
+    "home.onboarding.body.stepsBlock.step1": "Подайте заяву.",
+    "home.onboarding.body.stepsBlock.step2": "Перевірте дані та підпишіть заяву.",
+    "home.onboarding.body.stepsBlock.step3": "Дочекайтеся результату.",
+    "home.onboarding.body.stepsBlock.expandedIcon.accessibilityDescription": "Згорнути",
+    "home.onboarding.body.stepsBlock.collapsedIcon.accessibilityDescription": "Розгорнути",
+
+    "home.bottomGroup.btnCreateApplication.label": "Розпочати",
+    "home.bottomGroup.btnNewApplication.label": "Нова заява",
+    "home.bottomGroup.btnSignApplication.label": "Перейти до підпису",
+    "home.bottomGroup.btnContinueApplication.label": "Продовжити",
+    "home.bottomGroup.btnCancelApplication.label": "Скасувати заяву",
+
+    "contacts.body.titleCentralizedMlc.label": "Контактні дані",
+    "contacts.body.inputPhoneCodeOrgV2.label": "Контактний номер телефону",
+    "contacts.body.inputTextMlcV2.label": "Email",
+    "contacts.bottomGroup.btnPrimaryDefaultAtm.label": "Далі",
+
+    "confirmation.body.titleCentralizedMlc.label": "Перевірте дані та підпишіть",
+
+    "confirmation.body.personalDataBlock.label": "Дані заявника",
+    "confirmation.body.personalDataBlock.attentionIconMessageMlc.text": "Дані отримано з Демографічного реєстру",
+    "confirmation.body.personalDataBlock.fullName": "ПІБ:",
+    "confirmation.body.personalDataBlock.rnokpp": "Податковий номер:",
+
+    "confirmation.body.contactsBlock.label": "Контактні дані",
+    "confirmation.body.contactsBlock.phoneNumber": "Номер телефону:",
+    "confirmation.body.contactsBlock.email": "Email:",
+
+    "confirmation.bottomGroup.btnPrimaryDefaultAtm.label": "Підписати",
+    "confirmation.bottomGroup.btnPlainAtm.label": "Скасувати заяву",
+
+    "finalScreen.centeredBody.finalScreenBlockMlc.title": "Надсилаємо заяву",
+    "finalScreen.centeredBody.finalScreenBlockMlc.subtitle": "Статус заяви оновиться, щойно державний реєстратор її розгляне",
+    "finalScreen.centeredBody.finalScreenBlockMlc.extraLargeIconAtm.accessibilityDescription": "Очікування",
+    "finalScreen.bottomGroup.btnPrimaryDefaultAtm.label": "Дякую",
+
+    "cancellation.centeredBody.finalScreenBlockMlc.title": "Заяву скасовано",
+    "cancellation.centeredBody.finalScreenBlockMlc.subtitle": "Ви відмовилися від автоматичного закриття ФОП",
+    "cancellation.centeredBody.finalScreenBlockMlc.extraLargeIconAtm.accessibilityDescription": "Успішно скасовано",
+    "cancellation.bottomGroup.btnPrimaryDefaultAtm.label": "Зрозуміло"
+}

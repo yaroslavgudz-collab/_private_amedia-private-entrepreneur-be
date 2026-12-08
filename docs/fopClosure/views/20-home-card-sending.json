@@ -1,0 +1,114 @@
+{
+    "topGroup": [
+        {
+            "navigationPanelMlcV2": {
+                "componentId": "navigation_panel",
+                "isClosed": false,
+                "iconLeft": {
+                    "code": "back",
+                    "accessibilityDescription": "Назад",
+                    "action": {
+                        "type": "back"
+                    }
+                },
+                "title": "Автоматичне закриття ФОП",
+                "iconRight": {
+                    "code": "whiteFaq",
+                    "accessibilityDescription": "FAQ",
+                    "action": {
+                        "type": "faq"
+                    }
+                }
+            }
+        }
+    ],
+    "body": [
+        {
+            "titleLabelMlc": {
+                "label": "Автоматичне закриття ФОП",
+                "componentId": "title_label",
+                "paddingMode": {
+                    "side": "medium",
+                    "top": "medium"
+                }
+            }
+        },
+        {
+            "tableBlockOrgV2": {
+                "componentId": "table_block",
+                "paddingMode": {
+                    "side": "medium",
+                    "top": "large"
+                },
+                "chipStatusAtm": {
+                    "code": "pending",
+                    "name": "НАДСИЛАЄМО ЗАЯВУ",
+                    "type": "pending",
+                    "componentId": "chip_status"
+                },
+                "tableMainHeadingMlc": {
+                    "label": "Заява від 8 грудня 2026, 11:15",
+                    "componentId": "table_main_heading",
+                    "paddingMode": {
+                        "side": "none",
+                        "top": "none"
+                    }
+                },
+                "items": [
+                    {
+                        "tableItemVerticalMlc": {
+                            "label": "ПІБ:",
+                            "value": "Тестовий Тест Тестович",
+                            "componentId": "table_item_vertical",
+                            "paddingMode": {
+                                "side": "none",
+                                "top": "none"
+                            }
+                        }
+                    },
+                    {
+                        "tableItemVerticalMlc": {
+                            "label": "Податковий номер (РНОКПП):",
+                            "value": "7091723893",
+                            "componentId": "table_item_vertical_2",
+                            "paddingMode": {
+                                "side": "none",
+                                "top": "none"
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "outlineButtonOrg": {
+                "componentId": "outline_button",
+                "paddingMode": {
+                    "side": "medium",
+                    "top": "medium"
+                },
+                "items": [
+                    {
+                        "outlineButtonMlc": {
+                            "componentId": "outline_button_2",
+                            "paddingMode": {
+                                "side": "none",
+                                "top": "none"
+                            },
+                            "title": "Заява на закриття ФОП",
+                            "iconLeft": {
+                                "code": "filePdf",
+                                "accessibilityDescription": "PDF документ"
+                            },
+                            "action": {
+                                "type": "pdf_application_closure",
+                                "resource": "http://localhost:3110/files/d1646c0e-3c25-42ce-851b-c45b3833e97f",
+                                "subresource": "fop-closure-40d932b8-2271-46e1-b544-96c9589bee55.pdf"
+                            }
+                        }
+                    }
+                ]
+            }
+        }
+    ]
+}

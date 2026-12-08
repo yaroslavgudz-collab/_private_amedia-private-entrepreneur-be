@@ -1,5 +1,5 @@
-import { ExampleActivities } from './activityExample.js'
+import fopClosureApplication from './fopClosure/index.js'
 
 export const workerActivities = {
-    exampleActivities: ExampleActivities,
+    ...fopClosureApplication,
 } as const

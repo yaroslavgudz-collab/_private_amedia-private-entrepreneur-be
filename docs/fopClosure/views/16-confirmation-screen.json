@@ -1,0 +1,146 @@
+{
+    "topGroup": [
+        {
+            "navigationPanelMlcV2": {
+                "componentId": "navigation_panel",
+                "isClosed": true,
+                "iconLeft": {
+                    "code": "back",
+                    "accessibilityDescription": "Назад",
+                    "action": {
+                        "type": "back"
+                    }
+                },
+                "title": "Автоматичне закриття ФОП"
+            }
+        }
+    ],
+    "body": [
+        {
+            "titleCentralizedMlc": {
+                "componentId": "title_centralized",
+                "paddingMode": {
+                    "side": "medium",
+                    "top": "medium"
+                },
+                "label": "Перевірте дані та підпишіть"
+            }
+        },
+        {
+            "tableBlockOrgV2": {
+                "componentId": "table_block",
+                "paddingMode": {
+                    "side": "medium",
+                    "top": "large"
+                },
+                "tableMainHeadingMlc": {
+                    "label": "Дані заявника",
+                    "componentId": "table_main_heading",
+                    "paddingMode": {
+                        "side": "none",
+                        "top": "none"
+                    }
+                },
+                "items": [
+                    {
+                        "tableItemVerticalMlc": {
+                            "label": "ПІБ:",
+                            "value": "Тестовий Тест Тестович",
+                            "componentId": "table_item_vertical",
+                            "paddingMode": {
+                                "side": "none",
+                                "top": "none"
+                            }
+                        }
+                    },
+                    {
+                        "tableItemVerticalMlc": {
+                            "label": "Податковий номер:",
+                            "value": "1835726237",
+                            "componentId": "table_item_vertical_2",
+                            "paddingMode": {
+                                "side": "none",
+                                "top": "none"
+                            }
+                        }
+                    }
+                ],
+                "attentionIconMessageMlc": {
+                    "smallIconAtm": {
+                        "code": "ellipseInfo",
+                        "accessibilityDescription": "Інформація",
+                        "componentId": "small_icon"
+                    },
+                    "text": "Дані отримано з Демографічного реєстру",
+                    "backgroundMode": "note",
+                    "componentId": "attention_icon_message",
+                    "paddingMode": {
+                        "side": "none",
+                        "top": "none"
+                    }
+                }
+            }
+        },
+        {
+            "tableBlockOrgV2": {
+                "componentId": "table_block_2",
+                "paddingMode": {
+                    "side": "medium",
+                    "top": "medium"
+                },
+                "tableMainHeadingMlc": {
+                    "label": "Контактні дані",
+                    "componentId": "table_main_heading_2",
+                    "paddingMode": {
+                        "side": "none",
+                        "top": "none"
+                    }
+                },
+                "items": [
+                    {
+                        "tableItemVerticalMlc": {
+                            "label": "Номер телефону:",
+                            "value": "+380501234567",
+                            "componentId": "table_item_vertical_3",
+                            "paddingMode": {
+                                "side": "none",
+                                "top": "none"
+                            }
+                        }
+                    },
+                    {
+                        "tableItemVerticalMlc": {
+                            "label": "Email:",
+                            "value": "fop@example.com",
+                            "componentId": "table_item_vertical_4",
+                            "paddingMode": {
+                                "side": "none",
+                                "top": "none"
+                            }
+                        }
+                    }
+                ]
+            }
+        }
+    ],
+    "bottomGroup": [
+        {
+            "btnPrimaryDefaultAtm": {
+                "label": "Підписати",
+                "action": {
+                    "type": "sign"
+                },
+                "componentId": "btn_primary_default"
+            }
+        },
+        {
+            "btnPlainAtm": {
+                "label": "Скасувати заяву",
+                "action": {
+                    "type": "cancel_application_closure"
+                },
+                "componentId": "btn_plain"
+            }
+        }
+    ]
+}

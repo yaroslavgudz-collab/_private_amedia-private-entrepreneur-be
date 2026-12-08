@@ -1,0 +1,15 @@
+{
+    "body.pdfHeaderMlc.title": "ЗАЯВА",
+    "body.pdfHeaderMlc.subtitle": "щодо державної реєстрації припинення підприємницької діяльності фізичною особою - підприємцем",
+
+    "body.pdfSectionOrg.pdfSubsectionTitleMlc.subsectionTitle.application": "Інформація про заяву",
+    "body.pdfSectionOrg.pdfRowItemsHorizontalMlc.label.signedAt": "Заяву підписано:",
+
+    "body.pdfSectionOrg.pdfSubsectionTitleMlc.subsectionTitle.entrepreneur": "Відомості про фізичну особу-підприємця",
+    "body.pdfSectionOrg.pdfRowItemsHorizontalMlc.label.fullName": "ПІБ:",
+    "body.pdfSectionOrg.pdfRowItemsHorizontalMlc.label.rnokpp": "Податковий номер:",
+
+    "body.pdfSectionOrg.pdfSubsectionTitleMlc.subsectionTitle.contacts": "Контактні дані",
+    "body.pdfSectionOrg.pdfRowItemsHorizontalMlc.label.email": "Email:",
+    "body.pdfSectionOrg.pdfRowItemsHorizontalMlc.label.phoneNumber": "Номер телефону:"
+}

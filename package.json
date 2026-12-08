@@ -32,6 +32,7 @@
         "proto:breaking": "diia-buf-breaking"
     },
     "dependencies": {
+        "@diia-inhouse/auth-service-client": "2.46.0",
         "@diia-inhouse/crypto": "2.2.30",
         "@diia-inhouse/db": "12.10.3",
         "@diia-inhouse/design-system": "5.38.0",
@@ -39,14 +40,20 @@
         "@diia-inhouse/diia-logger": "4.7.70",
         "@diia-inhouse/diia-metrics": "7.1.200",
         "@diia-inhouse/diia-queue": "14.4.8",
+        "@diia-inhouse/diia-signature-service-client": "1.40.0",
         "@diia-inhouse/env": "3.3.122",
         "@diia-inhouse/errors": "2.3.52",
+        "@diia-inhouse/file-service-client": "2.6.0",
         "@diia-inhouse/healthcheck": "2.1.217",
+        "@diia-inhouse/i18n": "3.9.3",
         "@diia-inhouse/redis": "3.2.76",
+        "@diia-inhouse/super-gen-client": "1.39.1",
         "@diia-inhouse/types": "14.15.0",
+        "@diia-inhouse/user-service-client": "1.79.0",
         "@diia-inhouse/utils": "6.4.3",
         "@diia-inhouse/validators": "4.0.1",
         "@diia-inhouse/workflow": "4.1.0",
+        "luxon": "3.7.2",
         "migrate-mongo": "14.0.7"
     },
     "devDependencies": {

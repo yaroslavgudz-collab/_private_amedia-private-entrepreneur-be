@@ -1,0 +1,147 @@
+{
+    "topGroup": [
+        {
+            "navigationPanelMlcV2": {
+                "componentId": "navigation_panel",
+                "isClosed": false,
+                "iconLeft": {
+                    "code": "back",
+                    "accessibilityDescription": "Назад",
+                    "action": {
+                        "type": "back"
+                    }
+                },
+                "title": "Автоматичне закриття ФОП",
+                "iconRight": {
+                    "code": "whiteFaq",
+                    "accessibilityDescription": "FAQ",
+                    "action": {
+                        "type": "faq"
+                    }
+                }
+            }
+        }
+    ],
+    "body": [
+        {
+            "titleLabelMlc": {
+                "label": "Автоматичне закриття ФОП",
+                "componentId": "title_label",
+                "paddingMode": {
+                    "side": "medium",
+                    "top": "medium"
+                }
+            }
+        },
+        {
+            "tableBlockOrgV2": {
+                "componentId": "table_block",
+                "paddingMode": {
+                    "side": "medium",
+                    "top": "large"
+                },
+                "chipStatusAtm": {
+                    "code": "success",
+                    "name": "ГОТОВО",
+                    "type": "success",
+                    "componentId": "chip_status"
+                },
+                "tableMainHeadingMlc": {
+                    "label": "Заява від 8 грудня 2026, 11:15",
+                    "componentId": "table_main_heading",
+                    "paddingMode": {
+                        "side": "none",
+                        "top": "none"
+                    }
+                },
+                "items": [
+                    {
+                        "tableItemVerticalMlc": {
+                            "label": "ПІБ:",
+                            "value": "Тестовий Тест Тестович",
+                            "componentId": "table_item_vertical",
+                            "paddingMode": {
+                                "side": "none",
+                                "top": "none"
+                            }
+                        }
+                    },
+                    {
+                        "tableItemVerticalMlc": {
+                            "label": "Податковий номер (РНОКПП):",
+                            "value": "5303474280",
+                            "componentId": "table_item_vertical_2",
+                            "paddingMode": {
+                                "side": "none",
+                                "top": "none"
+                            }
+                        }
+                    }
+                ],
+                "attentionIconMessageMlc": {
+                    "smallIconAtm": {
+                        "code": "ellipseInfo",
+                        "accessibilityDescription": "Інформація",
+                        "componentId": "small_icon"
+                    },
+                    "text": "Після закриття ФОП подайте звітність, сплатіть податки, за потреби закрийте рахунок і анулюйте ліцензію. Виписку можна завантажити протягом 30 днів.",
+                    "backgroundMode": "note",
+                    "componentId": "attention_icon_message",
+                    "paddingMode": {
+                        "side": "none",
+                        "top": "none"
+                    }
+                }
+            }
+        },
+        {
+            "outlineButtonOrg": {
+                "componentId": "outline_button",
+                "paddingMode": {
+                    "side": "medium",
+                    "top": "medium"
+                },
+                "items": [
+                    {
+                        "outlineButtonMlc": {
+                            "componentId": "outline_button_2",
+                            "paddingMode": {
+                                "side": "none",
+                                "top": "none"
+                            },
+                            "title": "Заява на закриття ФОП",
+                            "iconLeft": {
+                                "code": "filePdf",
+                                "accessibilityDescription": "PDF документ"
+                            },
+                            "action": {
+                                "type": "pdf_application_closure",
+                                "resource": "http://localhost:3110/files/e7b1d2ee-1561-4422-854d-6e3971ee23ff",
+                                "subresource": "fop-closure-38d05f27-d98d-42f8-8b0c-20147d2b0d4d.pdf"
+                            }
+                        }
+                    },
+                    {
+                        "outlineButtonMlc": {
+                            "componentId": "outline_button_3",
+                            "paddingMode": {
+                                "side": "none",
+                                "top": "none"
+                            },
+                            "title": "Виписка про закриття ФОП",
+                            "iconLeft": {
+                                "code": "filePdf",
+                                "accessibilityDescription": "PDF документ"
+                            },
+                            "action": {
+                                "type": "pdf_result_application_closure",
+                                "resource": "http://localhost:3110/files/6dfb53b0-e590-453b-a4a8-97a6a23218f7",
+                                "subresource": "fop-closure-extract-38d05f27-d98d-42f8-8b0c-20147d2b0d4d.pdf"
+                            }
+                        }
+                    }
+                ]
+            }
+        }
+    ]
+}

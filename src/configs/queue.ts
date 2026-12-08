@@ -1,9 +1,31 @@
-import { ServiceRulesConfig, QueueConfigType } from '@diia-inhouse/diia-queue'
+import { ExchangeType, QueueConfigType, ServiceRulesConfig } from '@diia-inhouse/diia-queue'
+import { EnvService } from '@diia-inhouse/env'
 
-import { InternalQueueNames, InternalTopics, ScheduledTaskEvents, ScheduledTaskQueueNames } from '#configs/queue.types.js'
+import {
+    ExternalEvents,
+    ExternalExchangeNames,
+    ExternalTopics,
+    InternalEvents,
+    InternalQueueNames,
+    InternalTopics,
+    ScheduledTaskEvents,
+    ScheduledTaskQueueNames,
+} from '#configs/queue.types.js'
 
 export default {
     portalEvents: [],
+    messageBrokerServices: {
+        externalEventBus: {
+            queuesOptions: [],
+            exchangesOptions: [
+                {
+                    type: ExchangeType.Direct,
+                    name: ExternalExchangeNames.TopicExternalTaxCabinet,
+                    declare: EnvService.getVar('EXTERNAL_RABBIT_ASSERT_EXCHANGES', 'boolean', false),
+                },
+            ],
+        },
+    },
     queuesConfig: {
         [QueueConfigType.Internal]: {
             [InternalQueueNames.QueuePrivateEntrepreneurService]: {
@@ -24,7 +46,13 @@ export default {
         },
         [QueueConfigType.External]: {
             subscribe: [],
-            publish: [],
+            publish: [
+                /** TODO: чи залишаємо цей метод? */
+                ExternalEvents.SearchSubjects,
+                ExternalEvents.CheckSubjectAutoStop,
+                ExternalEvents.RegisterAutoStop,
+                ExternalEvents.OperationExtract,
+            ],
         },
     },
     topicsConfig: {
@@ -32,7 +60,20 @@ export default {
             [InternalTopics.TopicScheduledTasks]: {
                 events: Object.values(ScheduledTaskEvents),
             },
+            [InternalTopics.TopicSendNotificationPushes]: {
+                events: [InternalEvents.NotifyWithPushes],
+            },
         },
-        [QueueConfigType.External]: {},
+        [QueueConfigType.External]: {
+            [ExternalTopics.TaxCabinet]: {
+                events: [
+                    /** TODO: чи залишаємо цей метод? */
+                    ExternalEvents.SearchSubjects,
+                    ExternalEvents.CheckSubjectAutoStop,
+                    ExternalEvents.RegisterAutoStop,
+                    ExternalEvents.OperationExtract,
+                ],
+            },
+        },
     },
 } satisfies ServiceRulesConfig

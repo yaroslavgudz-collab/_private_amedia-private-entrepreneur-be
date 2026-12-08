@@ -1,0 +1,114 @@
+{
+    "topGroup": [
+        {
+            "navigationPanelMlcV2": {
+                "componentId": "navigation_panel",
+                "isClosed": true,
+                "iconLeft": {
+                    "code": "back",
+                    "accessibilityDescription": "Назад",
+                    "action": {
+                        "type": "back"
+                    }
+                },
+                "title": "Автоматичне закриття ФОП"
+            }
+        }
+    ],
+    "body": [
+        {
+            "titleCentralizedMlc": {
+                "componentId": "title_centralized",
+                "paddingMode": {
+                    "side": "medium",
+                    "top": "medium"
+                },
+                "label": "Контактні дані"
+            }
+        },
+        {
+            "inputBlockOrg": {
+                "componentId": "input_block",
+                "paddingMode": {
+                    "side": "medium",
+                    "top": "large"
+                },
+                "items": [
+                    {
+                        "inputPhoneCodeOrgV2": {
+                            "componentId": "input_phone_code",
+                            "paddingMode": {
+                                "side": "none",
+                                "top": "none"
+                            },
+                            "label": "Контактний номер телефону",
+                            "mandatory": true,
+                            "inputCode": "phone",
+                            "inputPhoneMlcV2": {
+                                "componentId": "input_phone",
+                                "value": "501234567"
+                            },
+                            "codeValueId": "ua",
+                            "codes": [
+                                {
+                                    "id": "ua",
+                                    "maskCode": "## ### ####",
+                                    "placeholder": "00 000 0000",
+                                    "label": "+380",
+                                    "description": "🇺🇦 Україна (+380)",
+                                    "value": "380",
+                                    "icon": "🇺🇦",
+                                    "validation": [
+                                        {
+                                            "regexp": "^380(39|50|63|66|67|68|73|77|91|92|93|94|95|96|97|98|99|75)\\d{7}$",
+                                            "flags": ["i"],
+                                            "errorMessage": "Упс, ви ввели неправильний номер телефону. Використовуйте формат 38 (0ХХ) ХХХ ХХ ХХ."
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "inputTextMlcV2": {
+                            "componentId": "input_text",
+                            "paddingMode": {
+                                "side": "none",
+                                "top": "medium"
+                            },
+                            "inputCode": "email",
+                            "label": "Email",
+                            "placeholder": "diianadiia@gmail.com",
+                            "value": "fop@example.com",
+                            "mandatory": true,
+                            "validation": [
+                                {
+                                    "regexp": "^([a-zA-Z0-9_%+-]{1,}\\.){0,}[a-zA-Z0-9_%+-]{1,}@([a-zA-Z0-9_%+-]{1,}\\.){1,}[A-Za-z]{2,64}$",
+                                    "flags": ["i"],
+                                    "errorMessage": "Упс, ви ввели неправильний email. Виправте дані або спробуйте іншу пошту."
+                                },
+                                {
+                                    "regexp": "^([a-zA-Z0-9_%+-]{1,}\\.){0,}[a-zA-Z0-9_%+-]{1,}@([a-zA-Z0-9_%+-]{1,}\\.){1,}(?!(?:ru|su)$)[A-Za-z]{2,64}$",
+                                    "flags": ["i"],
+                                    "errorMessage": "Йой, це ж електронна адреса з російським доменом. Ми не можемо її прийняти. Спробуйте іншу скриньку, будь ласка."
+                                }
+                            ]
+                        }
+                    }
+                ]
+            }
+        }
+    ],
+    "bottomGroup": [
+        {
+            "btnPrimaryDefaultAtm": {
+                "label": "Далі",
+                "action": {
+                    "type": "application_closure_save_contacts",
+                    "resource": "3f1a10b8-fa00-48b4-94ee-f1e7266975ef"
+                },
+                "componentId": "btn_primary_default"
+            }
+        }
+    ]
+}

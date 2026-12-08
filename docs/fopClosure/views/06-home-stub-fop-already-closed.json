@@ -1,0 +1,77 @@
+{
+    "topGroup": [
+        {
+            "navigationPanelMlcV2": {
+                "componentId": "navigation_panel",
+                "isClosed": false,
+                "iconLeft": {
+                    "code": "back",
+                    "accessibilityDescription": "Назад",
+                    "action": {
+                        "type": "back"
+                    }
+                },
+                "title": "Автоматичне закриття ФОП",
+                "iconRight": {
+                    "code": "whiteFaq",
+                    "accessibilityDescription": "FAQ",
+                    "action": {
+                        "type": "faq"
+                    }
+                }
+            }
+        }
+    ],
+    "body": [
+        {
+            "titleLabelMlc": {
+                "label": "Автоматичне закриття ФОП",
+                "componentId": "title_label",
+                "paddingMode": {
+                    "side": "medium",
+                    "top": "medium"
+                }
+            }
+        },
+        {
+            "textBlockOrg": {
+                "componentId": "text_block",
+                "title": "Закрийте ваш ФОП автоматично без візитів до податкової",
+                "paddingMode": {
+                    "side": "medium",
+                    "top": "large"
+                },
+                "attentionIconMessageMlc": {
+                    "smallIconAtm": {
+                        "code": "ellipseInfo",
+                        "accessibilityDescription": "Інформація",
+                        "componentId": "small_icon"
+                    },
+                    "text": "Після закриття ФОП подайте податкову звітність, сплатіть податки та за потреби закрийте банківський рахунок і анулюйте ліцензію",
+                    "backgroundMode": "note",
+                    "componentId": "attention_icon_message",
+                    "paddingMode": {
+                        "side": "none",
+                        "top": "none"
+                    }
+                }
+            }
+        },
+        {
+            "stubInfoMessageMlc": {
+                "componentId": "stub_info_message",
+                "paddingMode": {
+                    "side": "medium",
+                    "top": "medium"
+                },
+                "iconAtm": {
+                    "code": "attentionBlackRoundSmall",
+                    "accessibilityDescription": "Увага",
+                    "componentId": "icon"
+                },
+                "title": "Послуга недоступна",
+                "text": "За даними реєстру, ваш ФОП уже закрито. Повторно подавати заяву не потрібно."
+            }
+        }
+    ]
+}

@@ -2,21 +2,65 @@ syntax = "proto3";
 
 package ua.gov.diia.privateentrepreneurservice;
 
-import "actions/v1/getAddResult.proto";
+import "actions/v1/fopClosure/cancelApplication.proto";
+import "actions/v1/fopClosure/createApplication.proto";
+import "actions/v1/fopClosure/getApplicationContacts.proto";
+import "actions/v1/fopClosure/getConfirmationScreen.proto";
+import "actions/v1/fopClosure/getFinalScreen.proto";
+import "actions/v1/fopClosure/getServiceInfo.proto";
+import "actions/v1/fopClosure/getSignableHashedFiles.proto";
+import "actions/v1/fopClosure/saveApplicationContacts.proto";
+import "actions/v1/fopClosure/saveApplicationSignature.proto";
+import "actions/v1/fopClosure/types.proto";
+import "designSystem/item.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/empty.proto";
 
 option java_multiple_files = true;
 option java_package = "ua.gov.diia.privateentrepreneurservice";
 
-service PrivateEntrepreneurService {
-  rpc GetAddResult(GetAddResultReq) returns (GetAddResultRes);
-}
-
 service PrivateEntrepreneurServicePublic {
-  rpc GetPublicResult(google.protobuf.Empty) returns (GetAddResultRes) {
-    option (google.api.http) = {get: "/api/v1/public-service/private_entrepreneur_service/{param}/data"};
+  rpc GetFopClosureServiceInfo(ua.gov.diia.privateentrepreneurservice.fop_closure.GetFopClosureServiceInfoRequest) returns (DesignSystemResponse) {
+    option (google.api.http) = {get: "/api/v1/public-service/fop-closure"};
+  }
+
+  rpc CreateFopClosureApplication(google.protobuf.Empty) returns (ua.gov.diia.privateentrepreneurservice.fop_closure.CreateFopClosureApplicationResponse) {
+    option (google.api.http) = {post: "/api/v1/public-service/fop-closure/application"};
+  }
+
+  rpc GetFopClosureApplicationContacts(ua.gov.diia.privateentrepreneurservice.fop_closure.GetFopClosureApplicationContactsRequest) returns (DesignSystemResponse) {
+    option (google.api.http) = {get: "/api/v1/public-service/fop-closure/application/{applicationId}/contacts"};
+  }
+
+  rpc SaveFopClosureApplicationContacts(ua.gov.diia.privateentrepreneurservice.fop_closure.SaveFopClosureApplicationContactsRequest) returns (ua.gov.diia.privateentrepreneurservice.fop_closure.SaveFopClosureApplicationContactsResponse) {
+    option (google.api.http) = {post: "/api/v1/public-service/fop-closure/application/{applicationId}/contacts"};
+  }
+
+  rpc GetFopClosureConfirmationScreen(ua.gov.diia.privateentrepreneurservice.fop_closure.GetFopClosureConfirmationScreenRequest) returns (DesignSystemResponse) {
+    option (google.api.http) = {get: "/api/v1/public-service/fop-closure/application/{applicationId}"};
+  }
+
+  rpc GetFopClosureSignableHashedFiles(ua.gov.diia.privateentrepreneurservice.fop_closure.GetFopClosureSignableHashedFilesRequest) returns (ua.gov.diia.privateentrepreneurservice.fop_closure.GetFopClosureSignableHashedFilesResponse) {
+    option (google.api.http) = {post: "/api/v1/public-service/fop-closure/application/{applicationId}/signing"};
+  }
+
+  rpc SaveFopClosureApplicationSignature(ua.gov.diia.privateentrepreneurservice.fop_closure.SaveFopClosureApplicationSignatureRequest) returns (ua.gov.diia.privateentrepreneurservice.fop_closure.SaveFopClosureApplicationSignatureResponse) {
+    option (google.api.http) = {post: "/api/v1/public-service/fop-closure/application/{applicationId}/save-signature"};
+  }
+
+  rpc GetFopClosureFinalScreen(ua.gov.diia.privateentrepreneurservice.fop_closure.GetFopClosureFinalScreenRequest) returns (DesignSystemResponse) {
+    option (google.api.http) = {get: "/api/v1/public-service/fop-closure/application/{applicationId}/final-screen"};
+  }
+
+  rpc CancelFopClosureApplication(ua.gov.diia.privateentrepreneurservice.fop_closure.CancelFopClosureApplicationRequest) returns (DesignSystemResponse) {
+    option (google.api.http) = {post: "/api/v1/public-service/fop-closure/application/{applicationId}"};
   }
 }
 
-message DesignSystemResponse {}
+message DesignSystemResponse {
+  repeated ua.gov.diia.types.ds.item.DSTopGroupItem topGroup = 1;
+  repeated ua.gov.diia.types.ds.item.DSBodyItem body = 2;
+  repeated ua.gov.diia.types.ds.item.DSBodyItem centeredBody = 3;
+  repeated ua.gov.diia.types.ds.item.DSBottomGroupItem bottomGroup = 4;
+  optional int32 processCode = 5;
+}

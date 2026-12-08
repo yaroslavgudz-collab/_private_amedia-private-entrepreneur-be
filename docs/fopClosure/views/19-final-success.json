@@ -1,0 +1,40 @@
+{
+    "topGroup": [
+        {
+            "navigationPanelMlcV2": {
+                "componentId": "navigation_panel",
+                "isClosed": true,
+                "title": "Автоматичне закриття ФОП"
+            }
+        }
+    ],
+    "centeredBody": [
+        {
+            "finalScreenBlockMlc": {
+                "componentId": "final_screen_block",
+                "paddingMode": {
+                    "side": "none",
+                    "top": "none"
+                },
+                "extraLargeIconAtm": {
+                    "componentId": "extra_large_icon",
+                    "code": "timeBlackSquare",
+                    "accessibilityDescription": "Очікування"
+                },
+                "title": "Надсилаємо заяву",
+                "subtitle": "Статус заяви оновиться, щойно державний реєстратор її розгляне"
+            }
+        }
+    ],
+    "bottomGroup": [
+        {
+            "btnPrimaryDefaultAtm": {
+                "label": "Дякую",
+                "action": {
+                    "type": "home_FOP_closure"
+                },
+                "componentId": "btn_primary_default"
+            }
+        }
+    ]
+}

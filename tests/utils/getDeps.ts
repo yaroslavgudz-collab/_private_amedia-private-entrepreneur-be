@@ -1,6 +1,9 @@
-import { DepsFactoryFn, asClass } from '@diia-inhouse/diia-app'
+import { mockDeep } from 'vitest-mock-extended'
+
+import { DepsFactoryFn, asClass, asValue } from '@diia-inhouse/diia-app'
 
 import TestKit from '@diia-inhouse/test'
+import { TemporalClient } from '@diia-inhouse/workflow/client'
 
 import { TestDeps } from '#tests/interfaces.js'
 
@@ -13,5 +16,6 @@ export default async (config: AppConfig): ReturnType<DepsFactoryFn<AppConfig, Ap
         ...(await deps(config)),
 
         testKit: asClass(TestKit).singleton(),
+        temporalClient: asValue(mockDeep<TemporalClient>({ onInit: vi.fn() })),
     }
 }

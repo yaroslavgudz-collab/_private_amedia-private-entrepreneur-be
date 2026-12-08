@@ -7,16 +7,19 @@ import config from '#configs/config.js'
 import { AppConfig } from '#configs/config.types.js'
 import { loggerConfig } from '#configs/logger.js'
 import { AppDeps } from '#deps/types.js'
-import { PrivateEntrepreneurServiceDefinition } from '#generated/index.js'
+import { PrivateEntrepreneurServicePublicDefinition } from '#generated/index.js'
 
 const modules = {
     actions: import.meta.glob('/src/actions/**/*.ts'),
+    providers: import.meta.glob('/src/providers/**/*.ts'),
+    repositories: import.meta.glob('/src/repositories/**/*.ts'),
     services: import.meta.glob('/src/services/**/*.ts'),
+    views: import.meta.glob('/src/views/**/*.ts'),
 }
 
 export async function getApp(): Promise<ServiceOperator<AppConfig, AppDeps & TestDeps>> {
     const app = new Application<ServiceContext<AppConfig, AppDeps & TestDeps>>(
-        'PrivateEntrepreneurService',
+        'PrivateEntrepreneur',
         new NodeTracerProvider(),
         loggerConfig,
     )
@@ -30,7 +33,7 @@ export async function getApp(): Promise<ServiceOperator<AppConfig, AppDeps & Tes
 
     appOperator.container.register({
         privateEntrepreneurServiceClient: asFunction((grpcClientFactory: GrpcClientFactory) =>
-            grpcClientFactory.createGrpcClient(PrivateEntrepreneurServiceDefinition, `localhost:${grpcService.serverPort}`),
+            grpcClientFactory.createGrpcClient(PrivateEntrepreneurServicePublicDefinition, `localhost:${grpcService.serverPort}`),
         ).singleton(),
     })
 

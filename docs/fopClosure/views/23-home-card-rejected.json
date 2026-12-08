@@ -1,0 +1,126 @@
+{
+    "topGroup": [
+        {
+            "navigationPanelMlcV2": {
+                "componentId": "navigation_panel",
+                "isClosed": false,
+                "iconLeft": {
+                    "code": "back",
+                    "accessibilityDescription": "Назад",
+                    "action": {
+                        "type": "back"
+                    }
+                },
+                "title": "Автоматичне закриття ФОП",
+                "iconRight": {
+                    "code": "whiteFaq",
+                    "accessibilityDescription": "FAQ",
+                    "action": {
+                        "type": "faq"
+                    }
+                }
+            }
+        }
+    ],
+    "body": [
+        {
+            "titleLabelMlc": {
+                "label": "Автоматичне закриття ФОП",
+                "componentId": "title_label",
+                "paddingMode": {
+                    "side": "medium",
+                    "top": "medium"
+                }
+            }
+        },
+        {
+            "tableBlockOrgV2": {
+                "componentId": "table_block",
+                "paddingMode": {
+                    "side": "medium",
+                    "top": "large"
+                },
+                "chipStatusAtm": {
+                    "code": "fail",
+                    "name": "ВІДХИЛЕНО",
+                    "type": "fail",
+                    "componentId": "chip_status"
+                },
+                "tableMainHeadingMlc": {
+                    "label": "Заява від 8 грудня 2026, 11:15",
+                    "description": "Причина: Суб'єкт має незавершені реєстраційні дії",
+                    "componentId": "table_main_heading",
+                    "paddingMode": {
+                        "side": "none",
+                        "top": "none"
+                    }
+                },
+                "items": [
+                    {
+                        "tableItemVerticalMlc": {
+                            "label": "ПІБ:",
+                            "value": "Тестовий Тест Тестович",
+                            "componentId": "table_item_vertical",
+                            "paddingMode": {
+                                "side": "none",
+                                "top": "none"
+                            }
+                        }
+                    },
+                    {
+                        "tableItemVerticalMlc": {
+                            "label": "Податковий номер (РНОКПП):",
+                            "value": "5951834343",
+                            "componentId": "table_item_vertical_2",
+                            "paddingMode": {
+                                "side": "none",
+                                "top": "none"
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "outlineButtonOrg": {
+                "componentId": "outline_button",
+                "paddingMode": {
+                    "side": "medium",
+                    "top": "medium"
+                },
+                "items": [
+                    {
+                        "outlineButtonMlc": {
+                            "componentId": "outline_button_2",
+                            "paddingMode": {
+                                "side": "none",
+                                "top": "none"
+                            },
+                            "title": "Заява на закриття ФОП",
+                            "iconLeft": {
+                                "code": "filePdf",
+                                "accessibilityDescription": "PDF документ"
+                            },
+                            "action": {
+                                "type": "pdf_application_closure",
+                                "resource": "http://localhost:3110/files/5e81eec7-7e6c-4004-8599-9febf662b74a",
+                                "subresource": "fop-closure-88f96b86-3de9-482d-a749-e5d1f34e9ec6.pdf"
+                            }
+                        }
+                    }
+                ]
+            }
+        }
+    ],
+    "bottomGroup": [
+        {
+            "btnPrimaryDefaultAtm": {
+                "label": "Нова заява",
+                "action": {
+                    "type": "application_closure_start"
+                },
+                "componentId": "btn_primary_default"
+            }
+        }
+    ]
+}
