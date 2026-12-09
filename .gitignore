@@ -1,5 +1,6 @@
 .env
 .env.test.local
+.env.bak-e2e
 .vscode
 .idea
 .npmrc
