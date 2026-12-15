@@ -289,7 +289,7 @@ workflow робить одну спробу отримати виписку. Я�
 
 ---
 
-## 🟢 Метод скасування заяви — додано у v2
+## 🟢 Метод скасування заяви — додано у v2, з 15.12.2026 `DELETE`
 
 **Де:** Confluence v2 «Скасувати заяву», «Коди процесингу» (ххх111002); Sequence §4.7.
 
@@ -308,6 +308,10 @@ workflow робить одну спробу отримати виписку. Я�
 `nextStep` / `code`, hard delete). Proto оновлено: `CancelApplication` повертає
 `DesignSystemResponse`, `CancelApplicationResponse` і `FOP_closure_cancelled` прибрано;
 Sequence §4.7. Скасування не `draft` — 🔵 «Скасування заяви не в статусі `draft` — 199002».
+
+**Confluence 15.12.2026:** метод змінено на `DELETE …/application/{applicationId}?force={boolean}` (як у CN); шлях,
+`force` і відповіді ті самі. З кроку 9 прибрано фразу «Заява залишається в БД», але заява, як і раніше, переходить у
+`cancelled` з `reasonCode`, тож запис лишається. Зроблено 15.12.2026: у proto `delete:` замість `post:`.
 
 ---
 

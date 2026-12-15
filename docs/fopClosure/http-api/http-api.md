@@ -19,7 +19,8 @@
 ## Формат відповіді
 
 - **Екран** → `DesignSystemResponse`: BD_UI елементи (`topGroup` / `body` / `centeredBody` / `bottomGroup`).
-- **Крок процесу** (POST) → невеликий JSON: `nextStep` — який екран відкрити далі, і потрібні для нього ідентифікатори.
+- **Крок процесу** (`POST` / `PATCH` / `DELETE`) → невеликий JSON: `nextStep` — який екран відкрити далі, і потрібні
+  для нього ідентифікатори.
 - **`processCode`** — замість екрана чи кроку, коли треба показати алерт. Приходить у тілі `200 OK`:
   `{ "processCode": 115111010 }`. Текст і кнопки алерту застосунок бере з шаблонів кодів процесингу платформи,
   не з нашої відповіді. Повний перелік — у [«Коди процесингу»](#коди-процесингу).
@@ -29,28 +30,28 @@
 ## Спільні поняття
 
 - **`applicationId`** — UUID заяви. Приходить у відповіді `POST /application` і в `action.resource` карток головного екрана.
-- **`nextStep`** — куди йти після POST: `application_closure_contacts` (контакти), `application_closure_data`
+- **`nextStep`** — куди йти після кроку процесу: `application_closure_contacts` (контакти), `application_closure_data`
   (перевірка даних), `final_screen` (фінальний екран).
-- **`nfc`** — ознака, що пристрій має NFC. Потрібна, коли схема Дія.Підпису вимагає зчитування документа (без
-  неї — заглушка або processCode «Відсутній NFC»).
-- **Параметри:** `{applicationId}` — у шляху; у `GET` решта — query; у `POST` — тіло JSON, крім `processId`,
-  `nfc` і `force`, які йдуть у query (як у документації БА).
+- **`nfc`** — ознака, що пристрій має NFC. Передається лише на головний екран (`GET /`): потрібна, коли схема
+  Дія.Підпису вимагає зчитування документа (без неї — заглушка «Відсутній NFC»).
+- **Параметри:** `{applicationId}` — у шляху; у `GET` і `DELETE` решта — query; у `POST` і `PATCH` — тіло JSON, крім
+  `processId`, який іде в query (як у документації БА).
 
 ## Перелік ендпоінтів
 
-| #   | Метод і шлях                                       | Екран / дія                         | gRPC                                 |
-| --- | -------------------------------------------------- | ----------------------------------- | ------------------------------------ |
-| 1   | `GET /`                                            | Головний екран (онбординг / картка) | `GetFopClosureServiceInfo`           |
-| 2   | `POST /application`                                | Створити заяву («Розпочати»)        | `CreateFopClosureApplication`        |
-| 3   | `GET /application/{applicationId}/contacts`        | Контактні дані                      | `GetFopClosureApplicationContacts`   |
-| 4   | `POST /application/{applicationId}/contacts`       | Зберегти контакти, сформувати PDF   | `SaveFopClosureApplicationContacts`  |
-| 5   | `GET /application/{applicationId}`                 | Перевірте дані та підпишіть         | `GetFopClosureConfirmationScreen`    |
-| 6   | `POST /application/{applicationId}/signing`        | Hashes файлів для Дія.Підпису       | `GetFopClosureSignableHashedFiles`   |
-| 7   | `POST /application/{applicationId}/save-signature` | Надіслати підпис                    | `SaveFopClosureApplicationSignature` |
-| 8   | `GET /application/{applicationId}/final-screen`    | Фінальний екран «Надсилаємо заяву»  | `GetFopClosureFinalScreen`           |
-| 9   | `POST /application/{applicationId}`                | Скасувати заяву                     | `CancelFopClosureApplication`        |
+| #   | Метод і шлях                                       | Екран / дія                               | gRPC                                 |
+| --- | -------------------------------------------------- | ----------------------------------------- | ------------------------------------ |
+| 1   | `GET /`                                            | Головний екран (онбординг / картка)       | `GetFopClosureServiceInfo`           |
+| 2   | `POST /application`                                | Створити заяву («Розпочати»)              | `CreateFopClosureApplication`        |
+| 3   | `GET /application/{applicationId}/contacts`        | Контактні дані                            | `GetFopClosureApplicationContacts`   |
+| 4   | `PATCH /application/{applicationId}/contacts`      | Зберегти контакти, сформувати PDF         | `SaveFopClosureApplicationContacts`  |
+| 5   | `GET /application/{applicationId}`                 | Перевірте дані та підпишіть               | `GetFopClosureConfirmationScreen`    |
+| 6   | `POST /application/{applicationId}/signing`        | Hashes файлів для Дія.Підпису             | `GetFopClosureSignableHashedFiles`   |
+| 7   | `POST /application/{applicationId}/save-signature` | Надіслати підпис                          | `SaveFopClosureApplicationSignature` |
+| 8   | `GET /application/{applicationId}/final-screen`    | Фінальні екрани (надсилання / скасування) | `GetFopClosureFinalScreen`           |
+| 9   | `DELETE /application/{applicationId}`              | Скасувати заяву                           | `CancelFopClosureApplication`        |
 
-Основний шлях: `GET /` → `POST /application` → `GET …/contacts` → `POST …/contacts` → `GET /application/{id}` →
+Основний шлях: `GET /` → `POST /application` → `GET …/contacts` → `PATCH …/contacts` → `GET /application/{id}` →
 `POST …/signing` → підпис у застосунку → `POST …/save-signature` → `GET …/final-screen` → `GET /`.
 
 ## Статуси заяви на головному екрані
@@ -61,10 +62,13 @@
 | `draft`               | картка «ОЧІКУЄ ЗАВЕРШЕННЯ» (до «Далі» на контактах) | «Продовжити» → контакти, «Скасувати заяву»                |
 | `signatureAwaiting`   | картка «ОЧІКУЄ ПІДПИСУ» (PDF уже сформовано)        | «Перейти до підпису» → перевірка даних, «Скасувати заяву» |
 | `sending`             | картка «НАДСИЛАЄМО ЗАЯВУ»                           | PDF заяви                                                 |
-| `accepted`            | картка «ГОТОВО»                                     | PDF заяви, PDF виписки ЄДР                                |
+| `accepted`            | картка «ГОТОВО»                                     | PDF заяви, PDF виписки ЄДР, «До інформації ФОП»           |
 | `rejected`            | картка «ВІДХИЛЕНО» з причиною від ЄДР               | PDF заяви, «Нова заява»                                   |
 | `expired`             | картка «НЕ НАДІСЛАНО»                               | PDF заяви, «Нова заява»                                   |
-| `cancelled`, `closed` | як «немає заяви» — онбординг                        | «Розпочати»                                               |
+| `cancelled`, `closed` | як «немає заяви»                                    | «Розпочати»                                               |
+
+`rejected` / `expired` з `newApplication=true` — як «немає заяви», замість картки. Сама заява лишається й закривається
+(`closed`), коли користувач створює нову.
 
 ---
 
@@ -72,17 +76,20 @@
 
 **Екран:** онбординг, заглушка «Послуга недоступна» або картка останньої заяви.
 
-**Коли:** (1) відкриття послуги; (2) перехід із push-сповіщення — тоді з `id`; (3) `action` `home_FOP_closure`.
+**Коли:** (1) відкриття послуги; (2) перехід із push-сповіщення — тоді з `id`; (3) `action` `home_fop_closure`
+(з `subtype = newApplication` — з `newApplication=true`).
 
-**Призначення.** Перевіряє доступність послуги (РНОКПП, стан ФОП в ЄДР, документ, Дія.Підпис і NFC) і повертає
-екран за станом останньої заяви користувача.
+**Призначення.** Повертає картку останньої заяви користувача. Якщо картки немає (заяви немає, вона `cancelled` /
+`closed` або `newApplication=true` для `rejected` / `expired`), перевіряє доступність послуги (РНОКПП, документ, що
+посвідчує особу, Дія.Підпис і NFC, стан ФОП в ЄДР) і повертає онбординг, заглушку або алерт.
 
 ### Параметри
 
-| Параметр | Тип             | Обов. | Дефолт  | Опис                                                                                     |
-| -------- | --------------- | ----- | ------- | ---------------------------------------------------------------------------------------- |
-| `nfc`    | boolean (query) | ні    | `false` | Пристрій має NFC                                                                         |
-| `id`     | string (query)  | ні    | —       | `applicationId` із push. Якщо в користувача вже новіша активна заява — алерт `115111001` |
+| Параметр         | Тип             | Обов. | Дефолт  | Опис                                                                                                                                                         |
+| ---------------- | --------------- | ----- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `nfc`            | boolean (query) | ні    | `false` | Пристрій має NFC                                                                                                                                             |
+| `id`             | string (query)  | ні    | —       | `applicationId` із push. Якщо в користувача вже новіша активна заява — алерт `115111001`                                                                     |
+| `newApplication` | boolean (query) | ні    | `false` | Користувач починає нову заяву. Якщо остання заява `rejected` / `expired` — онбординг замість її картки (заява не видаляється). Для інших статусів не впливає |
 
 ### Запит
 
@@ -107,9 +114,12 @@ GET /api/v1/public-service/fop-closure?nfc=true&id=d0a0868f-8c28-448a-99b6-253aa
 | `115101001` | Немає верифікованого РНОКПП                                    |
 | `115101003` | ЄДР недоступний; або `accepted` без виписки, яку ЄДР не віддає |
 | `115101004` | ФОП не знайдено в ЄДР                                          |
+| `115101005` | Демографічний реєстр недоступний                               |
 | `115111001` | Push зі старим `id`, а остання заява користувача — новіша      |
 
 Заглушки (екран, не processCode): ФОП уже закрито, немає документа, що посвідчує особу, потрібен NFC.
+
+Порядок перевірок: РНОКПП → документ, що посвідчує особу → NFC → ЄДР.
 
 ### Наступні дії
 
@@ -134,10 +144,18 @@ GET /api/v1/public-service/fop-closure/application/{applicationId}
 «Скасувати заяву» (`cancel_application_closure`, `resource` = `applicationId`):
 
 ```http
-POST /api/v1/public-service/fop-closure/application/{applicationId}
+DELETE /api/v1/public-service/fop-closure/application/{applicationId}
 ```
 
 PDF заяви / виписки (`pdf_application_closure` / `pdf_result_application_closure`) — локально: посилання на файл у `action.resource`.
+
+«До інформації ФОП» на картці `accepted` (`fop_details`) — локально: перехід до екрана «Інформація про ФОП».
+
+FAQ у верхній панелі — `action` `faq` з `resource = fopClosure`.
+
+«Нова заява» на картках `rejected` / `expired` — `action` `home_fop_closure` з `subtype = newApplication`: застосунок
+повторно запитує головний екран з `newApplication=true` і отримує онбординг (або заглушку чи алерт, як без заяви),
+а далі користувач тисне «Розпочати».
 
 ---
 
@@ -145,10 +163,14 @@ PDF заяви / виписки (`pdf_application_closure` / `pdf_result_applica
 
 **Екран:** онбординг → «Розпочати».
 
-**Коли:** тап «Розпочати» (`application_closure_start`) — на онбордингу або на картках `rejected` / `expired`.
+**Коли:** тап «Розпочати» (`application_closure_start`) на онбордингу (зокрема після «Нова заява» на картках `rejected` / `expired`).
 
 **Призначення.** Повторно перевіряє ФОП в ЄДР (чи можлива реєстраційна дія) і створює заяву в статусі `draft`.
 Запит ідемпотентний для користувача: паралельні виклики серіалізуються.
+
+Порядок перевірок: активна заява (`115111002`) → РНОКПП → документ, що посвідчує особу → ЄДР.
+Якщо остання заява `rejected` / `expired`, перед створенням нової сервер переводить її в `closed`
+(`closed_rejected` / `closed_expired`) і видаляє її файли та дані.
 
 ### Тіло
 
@@ -175,10 +197,14 @@ POST /api/v1/public-service/fop-closure/application
 
 | processCode               | Коли                                                                                                |
 | ------------------------- | --------------------------------------------------------------------------------------------------- |
-| `115101003`               | ЄДР недоступний                                                                                     |
-| `115101004`               | ФОП не знайдено в ЄДР                                                                               |
+| `115101001`               | Немає верифікованого РНОКПП                                                                         |
+| `115101003`               | ЄДР недоступний, відповів без `rfId` і без помилок або з невідомим кодом помилки                    |
+| `115101005`               | Демографічний реєстр недоступний                                                                    |
+| `115101007`               | Немає документа, що посвідчує особу                                                                 |
 | `115111002`               | Остання заява ще `draft` / `signatureAwaiting` / `sending` / `accepted`                             |
 | `115111003` – `115111009` | ЄДР відмовив у реєстраційній дії (коди ЄДР 10000–10006, див. [«Коди процесингу»](#коди-процесингу)) |
+
+Якщо ЄДР повернув кілька помилок, сервер бере помилку з найвищим `level` (ERROR → WARNING → INFO), а серед однакових — першу.
 
 ### Наступні дії
 
@@ -192,7 +218,7 @@ GET /api/v1/public-service/fop-closure/application/{applicationId}/contacts
 
 **Екран:** «Контактні дані».
 
-**Коли:** після `POST /application` або «Продовжити» на картці `draft`; також «Назад» з екрана перевірки даних.
+**Коли:** після `POST /application` або «Продовжити» на картці `draft`.
 
 **Призначення.** Поля телефону й email. Префіл: збережені в заяві контакти, а якщо їх ще немає — із сесії.
 
@@ -210,24 +236,25 @@ GET /api/v1/public-service/fop-closure/application/d0a0868f-8c28-448a-99b6-253aa
 
 ### Відповідь
 
-`200 OK` · `DesignSystemResponse`. Якщо заява вже не `draft` / `signatureAwaiting` — `{ "processCode": 115111010 }`.
+`200 OK` · `DesignSystemResponse`. Якщо заява вже не `draft` — `{ "processCode": 115111010 }`: після «Далі» контакти
+змінити не можна.
 
 ### Наступні дії
 
 «Далі» (`application_closure_save_contacts`, `resource` = `applicationId`) — значення полів форми:
 
 ```http
-POST /api/v1/public-service/fop-closure/application/{applicationId}/contacts
+PATCH /api/v1/public-service/fop-closure/application/{applicationId}/contacts
 ```
 
 ---
 
-# 4. `POST /application/{applicationId}/contacts` — Зберегти контакти
+# 4. `PATCH /application/{applicationId}/contacts` — Зберегти контакти
 
 **Екран:** «Контактні дані» → «Далі».
 
-**Призначення.** Зберігає контакти, формує PDF заяви й переводить заяву в `signatureAwaiting`. Повторний виклик (повернення
-назад і зміна контактів) перегенеровує PDF.
+**Призначення.** Зберігає контакти, формує PDF заяви й переводить заяву `draft → signatureAwaiting`. Заява не повертається
+в попередній статус, тож повторний виклик дає `115111010`.
 
 ### Заголовки
 
@@ -237,16 +264,16 @@ Content-Type: application/json
 
 ### Тіло
 
-| Поле          | Тип    | Обов. | Опис                           |
-| ------------- | ------ | ----- | ------------------------------ |
-| `phoneNumber` | string | так   | Телефон, формат `380XXXXXXXXX` |
-| `email`       | string | так   | Email                          |
+| Поле    | Тип    | Обов. | Опис                                                                                            |
+| ------- | ------ | ----- | ----------------------------------------------------------------------------------------------- |
+| `phone` | string | так   | Телефон, формат `380XXXXXXXXX` без «+» (український мобільний). Зберігається як `+380XXXXXXXXX` |
+| `email` | string | так   | Email                                                                                           |
 
 ### Запит
 
 ```json
 {
-    "phoneNumber": "380501234567",
+    "phone": "380501234567",
     "email": "fop@example.com"
 }
 ```
@@ -261,7 +288,7 @@ Content-Type: application/json
 }
 ```
 
-Якщо заява вже не `draft` / `signatureAwaiting` — `{ "processCode": 115111010 }`.
+Якщо заява вже не `draft` — `{ "processCode": 115111010 }`.
 
 ### Наступні дії
 
@@ -275,7 +302,7 @@ GET /api/v1/public-service/fop-closure/application/{applicationId}
 
 **Екран:** «Перевірте дані та підпишіть».
 
-**Коли:** після `POST …/contacts` або «Перейти до підпису» на картці `signatureAwaiting`.
+**Коли:** після `PATCH …/contacts` або «Перейти до підпису» на картці `signatureAwaiting`.
 
 **Призначення.** Дані заяви (ПІБ, РНОКПП, контакти) і кнопка «Підписати».
 
@@ -293,20 +320,38 @@ GET /api/v1/public-service/fop-closure/application/d0a0868f-8c28-448a-99b6-253aa
 
 ### Відповідь
 
-`200 OK` · `DesignSystemResponse`. Якщо заява вже не `signatureAwaiting` — `{ "processCode": 115111010 }`.
+`200 OK` · `DesignSystemResponse`.
+
+Перед екраном сервер перевіряє: статус → РНОКПП → документ, що посвідчує особу → можливість
+реєстраційної дії в ЄДР (`check-subject-auto-stop` за РНОКПП із заяви). NFC тут не перевіряється і не передається.
+Свіжий `rfId` з відповіді ЄДР сервер зберігає в заяві — з ним заява піде на подачу.
+Замість екрана — `processCode`:
+
+| processCode               | Коли                                                                             |
+| ------------------------- | -------------------------------------------------------------------------------- |
+| `115101001`               | Немає верифікованого РНОКПП                                                      |
+| `115101003`               | ЄДР недоступний, відповів без `rfId` і без помилок або з невідомим кодом помилки |
+| `115101005`               | Демографічний реєстр недоступний                                                 |
+| `115101007`               | Немає документа, що посвідчує особу                                              |
+| `115111003` – `115111009` | ЄДР відмовив у реєстраційній дії (коди ЄДР 10000–10006)                          |
+| `115111010`               | Заява вже не `signatureAwaiting`                                                 |
+
+Кілька помилок ЄДР — як у п. 2: найвищий `level`, серед однакових перша.
+
+Якщо заяву скасували, поки сервер чекав на ЄДР, — теж `115111010`.
 
 ### Наступні дії
 
 «Підписати» (`sign`) — застосунок проходить крок автентифікації схеми `diia-id-signing`, отримує `processId` і просить hashes:
 
 ```http
-POST /api/v1/public-service/fop-closure/application/{applicationId}/signing?processId={processId}&nfc=true
+POST /api/v1/public-service/fop-closure/application/{applicationId}/signing?processId={processId}
 ```
 
 «Скасувати заяву» (`cancel_application_closure`):
 
 ```http
-POST /api/v1/public-service/fop-closure/application/{applicationId}
+DELETE /api/v1/public-service/fop-closure/application/{applicationId}
 ```
 
 ---
@@ -315,21 +360,21 @@ POST /api/v1/public-service/fop-closure/application/{applicationId}
 
 **Коли:** після успішного кроку автентифікації Дія.Підпису (`sign`).
 
-**Призначення.** Перевіряє крок автентифікації, ще раз — обмеження підпису (документ, NFC) і ЄДР, та повертає hashes двох
-файлів заяви: PDF і JSON із даними.
+**Призначення.** Перевіряє крок автентифікації, що заява належить користувачу і має статус `signatureAwaiting`, та повертає
+hashes двох файлів заяви: PDF і JSON із даними. РНОКПП, документ, NFC і ЄДР тут не перевіряються: це роблять головний
+екран, «Розпочати» та екран перевірки даних.
 
 ### Параметри
 
-| Параметр        | Тип             | Обов. | Дефолт  | Опис                                        |
-| --------------- | --------------- | ----- | ------- | ------------------------------------------- |
-| `applicationId` | string (path)   | так   | —       | UUID заяви                                  |
-| `processId`     | string (query)  | так   | —       | Ідентифікатор кроку схеми `diia-id-signing` |
-| `nfc`           | boolean (query) | ні    | `false` | Пристрій має NFC                            |
+| Параметр        | Тип            | Обов. | Опис                                        |
+| --------------- | -------------- | ----- | ------------------------------------------- |
+| `applicationId` | string (path)  | так   | UUID заяви                                  |
+| `processId`     | string (query) | так   | Ідентифікатор кроку схеми `diia-id-signing` |
 
 ### Запит
 
 ```http
-POST /api/v1/public-service/fop-closure/application/d0a0868f-8c28-448a-99b6-253aaeafbb5e/signing?processId=7d1c…&nfc=true
+POST /api/v1/public-service/fop-closure/application/d0a0868f-8c28-448a-99b6-253aaeafbb5e/signing?processId=7d1c…
 ```
 
 ### Відповідь
@@ -352,16 +397,7 @@ POST /api/v1/public-service/fop-closure/application/d0a0868f-8c28-448a-99b6-253a
 }
 ```
 
-Замість hashes — `{ "processCode": … }` (`hashedFiles` порожній):
-
-| processCode               | Коли                                |
-| ------------------------- | ----------------------------------- |
-| `115101001`               | Немає верифікованого РНОКПП         |
-| `115101006`               | Потрібен NFC, а `nfc` не `true`     |
-| `115101007`               | Немає документа, що посвідчує особу |
-| `115101003` / `115101004` | ЄДР недоступний / ФОП не знайдено   |
-| `115111003` – `115111009` | ЄДР відмовив у реєстраційній дії    |
-| `115111010`               | Заява вже не `signatureAwaiting`    |
+Якщо заява вже не `signatureAwaiting` — `{ "processCode": 115111010, "hashedFiles": [] }`. Чужа або неіснуюча заява — `404`.
 
 ### Наступні дії
 
@@ -412,55 +448,60 @@ Content-Type: application/json
 ```json
 {
     "nextStep": "final_screen",
-    "code": "FOP_closure_success"
+    "code": "fopClosureSuccess"
 }
 ```
 
-Якщо заява вже не `signatureAwaiting` — `{ "processCode": 115111010 }`. Невідповідність підписів файлам — `400`.
+Повторний виклик, коли заява вже подана (`sending` і далі), повертає ту саму відповідь. Якщо заява `draft` /
+`cancelled` або hashes для неї ще не запитували — `{ "processCode": 115111010 }`. Невідповідність підписів файлам —
+`400`. Чужа або неіснуюча заява — `404`.
 
 ### Наступні дії
 
 ```http
-GET /api/v1/public-service/fop-closure/application/{applicationId}/final-screen?code=FOP_closure_success
+GET /api/v1/public-service/fop-closure/application/{applicationId}/final-screen?code=fopClosureSuccess
 ```
 
 ---
 
 # 8. `GET /application/{applicationId}/final-screen` — Фінальний екран
 
-**Екран:** «Надсилаємо заяву».
+**Екран:** «Надсилаємо заяву» (`code=fopClosureSuccess`) або «Заяву скасовано» (`code=fopClosureCancelled`).
 
-**Коли:** після `POST …/save-signature` з `nextStep = final_screen`.
+**Коли:** після `POST …/save-signature` або `DELETE …?force=true` (скасування) з `nextStep = final_screen`.
 
 ### Параметри
 
-| Параметр        | Тип            | Обов. | Опис                                      |
-| --------------- | -------------- | ----- | ----------------------------------------- |
-| `applicationId` | string (path)  | так   | UUID заяви                                |
-| `code`          | string (query) | так   | `code` з відповіді: `FOP_closure_success` |
+| Параметр        | Тип            | Обов. | Опис                                                              |
+| --------------- | -------------- | ----- | ----------------------------------------------------------------- |
+| `applicationId` | string (path)  | так   | UUID заяви                                                        |
+| `code`          | string (query) | так   | `code` з відповіді: `fopClosureSuccess` або `fopClosureCancelled` |
 
 ### Запит
 
 ```http
-GET /api/v1/public-service/fop-closure/application/d0a0868f-8c28-448a-99b6-253aaeafbb5e/final-screen?code=FOP_closure_success
+GET /api/v1/public-service/fop-closure/application/d0a0868f-8c28-448a-99b6-253aaeafbb5e/final-screen?code=fopClosureSuccess
 ```
 
 ### Відповідь
 
 `200 OK` · `DesignSystemResponse`.
 
+Сервер спершу перевіряє, що заява належить користувачу. Чужа або неіснуюча заява — `404`. Статус заяви
+не перевіряється: екран обирається лише за `code`.
+
 ### Наступні дії
 
-«Дякую» (`home_FOP_closure`) → `GET /`.
+«Дякую» / «Зрозуміло» (`home_fop_closure`) → `GET /`.
 
 ---
 
-# 9. `POST /application/{applicationId}` — Скасувати заяву
+# 9. `DELETE /application/{applicationId}` — Скасувати заяву
 
 **Коли:** «Скасувати заяву» (`cancel_application_closure`) на картці `draft` / `signatureAwaiting` або на екрані перевірки даних.
 
 **Призначення.** Двоетапне скасування: без `force` — алерт-підтвердження; з `force=true` — заява переходить у
-`cancelled`, повертається екран «Заяву скасовано».
+`cancelled`, застосунок відкриває фінальний екран «Заяву скасовано».
 
 ### Параметри
 
@@ -474,13 +515,13 @@ GET /api/v1/public-service/fop-closure/application/d0a0868f-8c28-448a-99b6-253aa
 Перший тап:
 
 ```http
-POST /api/v1/public-service/fop-closure/application/d0a0868f-8c28-448a-99b6-253aaeafbb5e
+DELETE /api/v1/public-service/fop-closure/application/d0a0868f-8c28-448a-99b6-253aaeafbb5e
 ```
 
 Після «Так, скасувати» в алерті:
 
 ```http
-POST /api/v1/public-service/fop-closure/application/d0a0868f-8c28-448a-99b6-253aaeafbb5e?force=true
+DELETE /api/v1/public-service/fop-closure/application/d0a0868f-8c28-448a-99b6-253aaeafbb5e?force=true
 ```
 
 ### Відповідь
@@ -488,12 +529,16 @@ POST /api/v1/public-service/fop-closure/application/d0a0868f-8c28-448a-99b6-253a
 | Запит        | Відповідь                                                                       |
 | ------------ | ------------------------------------------------------------------------------- |
 | без `force`  | `{ "processCode": 115111011 }` — алерт «Скасувати заяву?»                       |
-| `force=true` | `200 OK` · `DesignSystemResponse` — «Заяву скасовано»                           |
+| `force=true` | `{ "nextStep": "final_screen", "code": "fopClosureCancelled" }`                 |
 | будь-який    | `{ "processCode": 115111010 }`, якщо заява вже не `draft` / `signatureAwaiting` |
 
 ### Наступні дії
 
-«Зрозуміло» (`home_FOP_closure`) → `GET /` (онбординг).
+```http
+GET /api/v1/public-service/fop-closure/application/{applicationId}/final-screen?code=fopClosureCancelled
+```
+
+На фінальному екрані «Зрозуміло» (`home_fop_closure`) → `GET /` (онбординг).
 
 ---
 
@@ -503,27 +548,28 @@ POST /api/v1/public-service/fop-closure/application/d0a0868f-8c28-448a-99b6-253a
 
 | processCode | Назва алерту                                   | Ендпоінти        |
 | ----------- | ---------------------------------------------- | ---------------- |
-| `115101001` | Податковий номер не пройшов перевірку          | 1, 6             |
-| `115101003` | Реєстр недоступний                             | 1, 2, 6          |
-| `115101004` | Дані не знайдено (ФОП немає в ЄДР)             | 1, 2, 6          |
-| `115101006` | Послуга недоступна — потрібен NFC              | 6                |
-| `115101007` | Послуга недоступна — немає документа           | 6                |
+| `115101001` | Податковий номер не пройшов перевірку          | 1, 2, 5          |
+| `115101003` | Реєстр недоступний                             | 1, 2, 5          |
+| `115101004` | Дані не знайдено (ФОП немає в ЄДР)             | 1                |
+| `115101005` | Реєстр недоступний (Демографічний реєстр)      | 1, 2, 5          |
+| `115101007` | Послуга недоступна — немає документа           | 2, 5             |
 | `115111001` | Ви вже подали нову заяву                       | 1                |
 | `115111002` | Заяву вже подано                               | 2                |
-| `115111003` | Не знайдений суб'єкт (ЄДР 10000)               | 2, 6             |
-| `115111004` | Знайдено 2 суб'єктів (ЄДР 10001)               | 2, 6             |
-| `115111005` | Суб'єкт не у стані «Зареєстровано» (ЄДР 10002) | 2, 6             |
-| `115111006` | Незавершені дії щодо суб'єкта (ЄДР 10003)      | 2, 6             |
-| `115111007` | Незавершена передача справи (ЄДР 10004)        | 2, 6             |
-| `115111008` | Активні заборони реєстраційних дій (ЄДР 10005) | 2, 6             |
-| `115111009` | Операцію заборонено (ЄДР 10006)                | 2, 6             |
+| `115111003` | Не знайдений суб'єкт (ЄДР 10000)               | 2, 5             |
+| `115111004` | Знайдено 2 суб'єктів (ЄДР 10001)               | 2, 5             |
+| `115111005` | Суб'єкт не у стані «Зареєстровано» (ЄДР 10002) | 2, 5             |
+| `115111006` | Незавершені дії щодо суб'єкта (ЄДР 10003)      | 2, 5             |
+| `115111007` | Незавершена передача справи (ЄДР 10004)        | 2, 5             |
+| `115111008` | Активні заборони реєстраційних дій (ЄДР 10005) | 2, 5             |
+| `115111009` | Операцію заборонено (ЄДР 10006)                | 2, 5             |
 | `115111010` | Статус заяви було змінено                      | 3, 4, 5, 6, 7, 9 |
 | `115111011` | Скасувати заяву?                               | 9                |
 
 ## Push-сповіщення
 
-Сервіс надсилає push при зміні статусу заяви. `action` push: `type = FOPclosure`, `subtype = home_FOP_closure`,
-`resourceId` = `applicationId`. Тап по push → `GET /?id={applicationId}`.
+Сервіс надсилає push при зміні статусу заяви. `action` push: `type = fopClosure`, `subtype = homeFopClosure`,
+`resourceId` = `applicationId` (крім `183111004` — без `resourceId`). Тап по push → `GET /?id={applicationId}`
+(для `183111004` — `GET /`).
 
 | Шаблон      | Коли                                                           |
 | ----------- | -------------------------------------------------------------- |
