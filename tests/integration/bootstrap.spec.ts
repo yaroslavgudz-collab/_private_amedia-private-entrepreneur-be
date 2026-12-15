@@ -18,6 +18,7 @@ describe('bootstrap', () => {
         const dependencies: (keyof (AppDeps & TestDeps))[] = [
             'authServicePrivateClient',
             'diiaSignaturePrivateClient',
+            'documentsServiceClient',
             'fileClient',
             'supergenClient',
             'userServiceClient',

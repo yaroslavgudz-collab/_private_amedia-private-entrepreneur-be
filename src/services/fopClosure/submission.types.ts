@@ -1,5 +1,7 @@
 import { HashedFile, SignedItem } from '@diia-inhouse/types'
 
+import { FopClosureApplicationExpiredReasonCode } from '#models/fopClosureApplication.types.js'
+
 export interface SubmitApplicationParams {
     rfId: number
     submittedAt: Date
@@ -14,21 +16,21 @@ export interface SubmitApplicationParams {
 export interface EdrSubmissionAccepted {
     isAccepted: true
     opId: number
-    /** Access code to the ЄДР extract (`operation-extract`) */
     code?: number
 }
 
 export interface EdrSubmissionRejected {
     isAccepted: false
-    isRequestInvalid: false
+    isRejected: true
     rejectionReason?: string
 }
 
-/** ЄДР did not take the request at its technical validation (`errorMessage`): not retried, `sending_failed` at once */
-export interface EdrSubmissionRequestInvalid {
+/** ЄДР answered, but did not register the application: `sending_failed` (FOP is not closed) or `sending_unconfirmed` (result unknown), not retried */
+export interface EdrSubmissionNotRegistered {
     isAccepted: false
-    isRequestInvalid: true
-    errorMessage: string
+    isRejected: false
+    reasonCode: FopClosureApplicationExpiredReasonCode
+    failureReason: string
 }
 
-export type EdrSubmissionResult = EdrSubmissionAccepted | EdrSubmissionRejected | EdrSubmissionRequestInvalid
+export type EdrSubmissionResult = EdrSubmissionAccepted | EdrSubmissionRejected | EdrSubmissionNotRegistered

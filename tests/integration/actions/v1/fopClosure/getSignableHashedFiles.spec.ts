@@ -5,6 +5,7 @@ import { CallOptions, clientCallOptions } from '@diia-inhouse/diia-app'
 import { AuthServiceClient } from '@diia-inhouse/auth-service-client'
 import { Types } from '@diia-inhouse/db'
 import { DiiaSignaturePrivateClient, SignAlgo } from '@diia-inhouse/diia-signature-service-client'
+import { DocumentsServiceClient } from '@diia-inhouse/documents-service-client'
 import { ApiError } from '@diia-inhouse/errors'
 import { FileClient } from '@diia-inhouse/file-service-client'
 import { RedlockService } from '@diia-inhouse/redis'
@@ -15,11 +16,10 @@ import { UserServiceClient } from '@diia-inhouse/user-service-client'
 import GetSignableHashedFilesAction from '#actions/v1/fopClosure/getSignableHashedFiles.js'
 import { ActionResult } from '#actions/v1/fopClosure/getSignableHashedFiles.types.js'
 
-import { AuthMethods, AuthSchemaCodes } from '#services/auth.types.js'
+import { AuthSchemaCodes } from '#services/auth.types.js'
 import { ProcessCodes } from '#services/fopClosure/fopClosure.types.js'
 
 import EdrProvider from '#providers/edr/index.js'
-import { EdrCheckSubjectAutoStopErrorCodes } from '#providers/edr/types.js'
 
 import { FopClosureApplication, FopClosureApplicationStatuses } from '#models/fopClosureApplication.types.js'
 import { ApplicationData } from '#models/fopClosureApplicationData.types.js'
@@ -79,6 +79,7 @@ describe(`Action ${GetSignableHashedFilesAction.name}`, () => {
     let authServicePrivateClient: AuthServiceClient
     let diiaSignaturePrivateClient: DiiaSignaturePrivateClient
     let userServiceClient: UserServiceClient
+    let documentsServiceClient: DocumentsServiceClient
     let fileClient: FileClient
     let edrProvider: EdrProvider
     let config: AppConfig
@@ -98,6 +99,7 @@ describe(`Action ${GetSignableHashedFilesAction.name}`, () => {
         authServicePrivateClient = app.container.resolve<AuthServiceClient>('authServicePrivateClient')
         diiaSignaturePrivateClient = app.container.resolve<DiiaSignaturePrivateClient>('diiaSignaturePrivateClient')
         userServiceClient = app.container.resolve<UserServiceClient>('userServiceClient')
+        documentsServiceClient = app.container.resolve<DocumentsServiceClient>('documentsServiceClient')
         fileClient = app.container.resolve<FileClient>('fileClient')
         edrProvider = app.container.resolve<EdrProvider>('edrProvider')
         config = app.container.resolve<AppConfig>('config')
@@ -186,10 +188,9 @@ describe(`Action ${GetSignableHashedFilesAction.name}`, () => {
         headers: AppUserActionHeaders,
         applicationId: string,
         processId: string = randomUUID(),
-        nfc = true,
     ): Promise<ActionResult> =>
         await privateEntrepreneurServiceClient.getFopClosureSignableHashedFiles(
-            { applicationId, processId, nfc },
+            { applicationId, processId },
             getCallOptions(session, headers),
         )
 
@@ -225,8 +226,8 @@ describe(`Action ${GetSignableHashedFilesAction.name}`, () => {
             expect((await fopClosureApplicationDataRepository.getSafe(draft.dataId!))?.hashedFiles).toEqual<HashedFile[]>(
                 expectedHashedFiles,
             )
-            expect((await findApplication(applicationId))?.rfId).toBe(rfId)
-            expect(edrProvider.checkSubjectAutoStop).toHaveBeenCalledExactlyOnceWith(session.user.itn)
+            expect((await findApplication(applicationId))?.rfId).toBe(previousRfId)
+            expect(edrProvider.checkSubjectAutoStop).not.toHaveBeenCalled()
             expect(authServicePrivateClient.verifyUserAuthStepSuccessfulV2).toHaveBeenCalledExactlyOnceWith({
                 processId,
                 mobileUid: headers.mobileUid,
@@ -390,170 +391,8 @@ describe(`Action ${GetSignableHashedFilesAction.name}`, () => {
         })
     })
 
-    describe('registry refusal', () => {
-        it(`should return ${ProcessCodes.EdrRegistryUnavailable} processCode without hashes when the registry is unavailable`, async () => {
-            // Arrange
-            const session = testKit.session.getUserSession()
-            const headers = testKit.session.getHeaders()
-
-            const draft = await seedDraft(session)
-
-            vi.spyOn(edrProvider, 'checkSubjectAutoStop').mockRejectedValueOnce(new Error('EDR is unavailable'))
-
-            // Act
-            const result = await getSignableHashedFiles(session, headers, draft.applicationId)
-
-            // Assert
-            expect(result).toEqual<ActionResult>({ hashedFiles: [], processCode: ProcessCodes.EdrRegistryUnavailable })
-            expect((await findApplication(draft.applicationId))?.rfId).toBe(previousRfId)
-            expect(fileClient.downloadFileV3).not.toHaveBeenCalled()
-            expect(diiaSignaturePrivateClient.hashFilesToSignV3).not.toHaveBeenCalled()
-            expect(authServicePrivateClient.completeUserAuthStepsV2).not.toHaveBeenCalled()
-        })
-
-        it(`should return ${ProcessCodes.EdrSubjectNotFound} processCode without hashes when the registry returns neither rfId nor errors`, async () => {
-            // Arrange
-            const session = testKit.session.getUserSession()
-            const headers = testKit.session.getHeaders()
-
-            const draft = await seedDraft(session)
-
-            vi.spyOn(edrProvider, 'checkSubjectAutoStop').mockResolvedValueOnce({ errors: [] })
-
-            // Act
-            const result = await getSignableHashedFiles(session, headers, draft.applicationId)
-
-            // Assert
-            expect(result).toEqual<ActionResult>({ hashedFiles: [], processCode: ProcessCodes.EdrSubjectNotFound })
-        })
-
-        it(`should return ${ProcessCodes.EdrSubjectNotFoundByParameters} processCode without hashes when the registry has no subject`, async () => {
-            // Arrange
-            const session = testKit.session.getUserSession()
-            const headers = testKit.session.getHeaders()
-
-            const draft = await seedDraft(session)
-
-            vi.spyOn(edrProvider, 'checkSubjectAutoStop').mockResolvedValueOnce({
-                errors: [{ code: EdrCheckSubjectAutoStopErrorCodes.SubjectNotFound, reason: 'EDR refusal' }],
-            })
-
-            // Act
-            const result = await getSignableHashedFiles(session, headers, draft.applicationId)
-
-            // Assert
-            expect(result).toEqual<ActionResult>({ hashedFiles: [], processCode: ProcessCodes.EdrSubjectNotFoundByParameters })
-        })
-
-        it(`should return ${ProcessCodes.EdrRegistrationActionsBanned} processCode for the registry refusal and keep the stored hashes`, async () => {
-            // Arrange
-            const session = testKit.session.getUserSession()
-            const headers = testKit.session.getHeaders()
-            const hashedFiles: HashedFile[] = [{ fileName: 'stored-application.pdf', fileHash }]
-
-            const draft = await seedDraft(session, { hashedFiles })
-
-            vi.spyOn(edrProvider, 'checkSubjectAutoStop').mockResolvedValueOnce({
-                errors: [{ code: EdrCheckSubjectAutoStopErrorCodes.RegistrationActionsBanned, reason: 'EDR refusal reason' }],
-            })
-
-            // Act
-            const result = await getSignableHashedFiles(session, headers, draft.applicationId)
-
-            // Assert
-            expect(result).toEqual<ActionResult>({ hashedFiles: [], processCode: ProcessCodes.EdrRegistrationActionsBanned })
-            expect((await fopClosureApplicationDataRepository.getSafe(draft.dataId!))?.hashedFiles).toEqual(hashedFiles)
-            expect(diiaSignaturePrivateClient.hashFilesToSignV3).not.toHaveBeenCalled()
-            expect(authServicePrivateClient.completeUserAuthStepsV2).not.toHaveBeenCalled()
-        })
-    })
-
     describe('restrictions', () => {
-        it(`should return ${ProcessCodes.RnokppNotVerified} processCode without reaching the registry when user has no verified taxpayer card`, async () => {
-            // Arrange
-            const session = testKit.session.getUserSession()
-            const headers = testKit.session.getHeaders()
-
-            const draft = await seedDraft(session)
-
-            vi.spyOn(userServiceClient, 'hasDocuments').mockResolvedValueOnce({ hasDocuments: false, missingDocuments: [] })
-
-            // Act
-            const result = await getSignableHashedFiles(session, headers, draft.applicationId, randomUUID(), false)
-
-            // Assert
-            expect(result).toEqual<ActionResult>({ hashedFiles: [], processCode: ProcessCodes.RnokppNotVerified })
-            expect(userServiceClient.hasDocuments).toHaveBeenCalledOnce()
-            expect(edrProvider.checkSubjectAutoStop).not.toHaveBeenCalled()
-            expect(diiaSignaturePrivateClient.hashFilesToSignV3).not.toHaveBeenCalled()
-            expect(authServicePrivateClient.completeUserAuthStepsV2).not.toHaveBeenCalled()
-        })
-
-        it(`should return ${ProcessCodes.MissingIdentityDocuments} processCode without reaching the registry when user has no identity document`, async () => {
-            // Arrange
-            const session = testKit.session.getUserSession()
-            const headers = testKit.session.getHeaders()
-
-            const draft = await seedDraft(session)
-
-            vi.spyOn(userServiceClient, 'hasDocuments')
-                .mockResolvedValueOnce({ hasDocuments: true, missingDocuments: [] })
-                .mockResolvedValueOnce({ hasDocuments: false, missingDocuments: [] })
-            const diiaIdSpy = vi.spyOn(diiaSignaturePrivateClient, 'hasDiiaIdIdentifierV2')
-
-            // Act
-            const result = await getSignableHashedFiles(session, headers, draft.applicationId, randomUUID(), false)
-
-            // Assert
-            expect(result).toEqual<ActionResult>({ hashedFiles: [], processCode: ProcessCodes.MissingIdentityDocuments })
-            expect(diiaIdSpy).not.toHaveBeenCalled()
-            expect(edrProvider.checkSubjectAutoStop).not.toHaveBeenCalled()
-        })
-
-        it(`should return ${ProcessCodes.MissingNfc} processCode without reaching the registry when the device has no NFC and the scheme requires it`, async () => {
-            // Arrange
-            const session = testKit.session.getUserSession()
-            const headers = testKit.session.getHeaders()
-
-            const draft = await seedDraft(session)
-
-            vi.spyOn(diiaSignaturePrivateClient, 'hasDiiaIdIdentifierV2').mockResolvedValueOnce({ hasDiiaIdIdentifierResult: true })
-            vi.spyOn(authServicePrivateClient, 'hasAuthSchemaActiveMethod').mockResolvedValueOnce({ active: true })
-
-            // Act
-            const result = await getSignableHashedFiles(session, headers, draft.applicationId, randomUUID(), false)
-
-            // Assert
-            expect(result).toEqual<ActionResult>({ hashedFiles: [], processCode: ProcessCodes.MissingNfc })
-            expect(authServicePrivateClient.hasAuthSchemaActiveMethod).toHaveBeenCalledWith({
-                code: AuthSchemaCodes.DiiaIdSigning,
-                method: AuthMethods.Nfc,
-            })
-            expect(edrProvider.checkSubjectAutoStop).not.toHaveBeenCalled()
-        })
-
-        it(`should return ${ProcessCodes.MissingNfc} processCode when the app does not pass nfc and the scheme requires NFC`, async () => {
-            // Arrange
-            const session = testKit.session.getUserSession()
-            const headers = testKit.session.getHeaders()
-
-            const draft = await seedDraft(session)
-
-            vi.spyOn(diiaSignaturePrivateClient, 'hasDiiaIdIdentifierV2').mockResolvedValueOnce({ hasDiiaIdIdentifierResult: true })
-            vi.spyOn(authServicePrivateClient, 'hasAuthSchemaActiveMethod').mockResolvedValueOnce({ active: true })
-
-            // Act
-            const result = await privateEntrepreneurServiceClient.getFopClosureSignableHashedFiles(
-                { applicationId: draft.applicationId, processId: randomUUID() },
-                getCallOptions(session, headers),
-            )
-
-            // Assert
-            expect(result).toEqual<ActionResult>({ hashedFiles: [], processCode: ProcessCodes.MissingNfc })
-            expect(edrProvider.checkSubjectAutoStop).not.toHaveBeenCalled()
-        })
-
-        it('should skip the Diia signature check when the device supports NFC', async () => {
+        it('should hash the files without checking the taxpayer card, the identity document and NFC', async () => {
             // Arrange
             const session = testKit.session.getUserSession()
             const headers = testKit.session.getHeaders()
@@ -561,14 +400,21 @@ describe(`Action ${GetSignableHashedFilesAction.name}`, () => {
             const draft = await seedDraft(session)
             const hashedFiles = mockHashedFiles(draft.applicationId)
 
+            vi.spyOn(userServiceClient, 'hasDocuments').mockResolvedValue({ hasDocuments: false, missingDocuments: [] })
+            const identityDocumentsSpy = vi.spyOn(documentsServiceClient, 'getDocumentsToProcess')
             const diiaIdSpy = vi.spyOn(diiaSignaturePrivateClient, 'hasDiiaIdIdentifierV2')
+            const authSchemaSpy = vi.spyOn(authServicePrivateClient, 'hasAuthSchemaActiveMethod')
 
             // Act
-            const result = await getSignableHashedFiles(session, headers, draft.applicationId, randomUUID(), true)
+            const result = await getSignableHashedFiles(session, headers, draft.applicationId)
 
             // Assert
             expect(result).toEqual<ActionResult>({ hashedFiles, signAlgo: SignAlgo.DSTU4145_DSTU7564 })
+            expect(userServiceClient.hasDocuments).not.toHaveBeenCalled()
+            expect(identityDocumentsSpy).not.toHaveBeenCalled()
             expect(diiaIdSpy).not.toHaveBeenCalled()
+            expect(authSchemaSpy).not.toHaveBeenCalled()
+            expect(edrProvider.checkSubjectAutoStop).not.toHaveBeenCalled()
         })
     })
 
@@ -604,32 +450,6 @@ describe(`Action ${GetSignableHashedFilesAction.name}`, () => {
             expect(result).toEqual<ActionResult>({ hashedFiles: [], processCode: ProcessCodes.ApplicationStatusChanged })
             expect(edrProvider.checkSubjectAutoStop).not.toHaveBeenCalled()
             expect(diiaSignaturePrivateClient.hashFilesToSignV3).not.toHaveBeenCalled()
-        })
-
-        it(`should return ${ProcessCodes.ApplicationStatusChanged} processCode without hashes when the draft is cancelled during the registry check`, async () => {
-            // Arrange
-            const session = testKit.session.getUserSession()
-            const headers = testKit.session.getHeaders()
-
-            const draft = await seedDraft(session)
-            const { applicationId } = draft
-
-            vi.spyOn(edrProvider, 'checkSubjectAutoStop').mockImplementationOnce(async () => {
-                await dbUtils(app).fopClosureApplication.updateBy('applicationId', [applicationId], {
-                    status: FopClosureApplicationStatuses.Cancelled,
-                })
-
-                return { rfId, errors: [] }
-            })
-
-            // Act
-            const result = await getSignableHashedFiles(session, headers, applicationId)
-
-            // Assert
-            expect(result).toEqual<ActionResult>({ hashedFiles: [], processCode: ProcessCodes.ApplicationStatusChanged })
-            expect((await findApplication(applicationId))?.rfId).toBe(previousRfId)
-            expect(diiaSignaturePrivateClient.hashFilesToSignV3).not.toHaveBeenCalled()
-            expect(authServicePrivateClient.completeUserAuthStepsV2).not.toHaveBeenCalled()
         })
     })
 

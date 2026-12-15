@@ -8,8 +8,6 @@ import { ActionResult, Context } from '#actions/v1/fopClosure/cancelApplication.
 import FopClosureCancellationService from '#services/fopClosure/cancellation.js'
 import FopClosureDataService from '#services/fopClosure/data.js'
 
-import { FopClosureCancellationView } from '#views/fopClosure/cancellation/view.js'
-
 export default class CancelApplicationAction implements GrpcAppAction<Context> {
     readonly name = 'cancelFopClosureApplication'
 
@@ -21,9 +19,8 @@ export default class CancelApplicationAction implements GrpcAppAction<Context> {
     }
 
     constructor(
-        private readonly fopClosureCancellationService: FopClosureCancellationService,
         private readonly fopClosureDataService: FopClosureDataService,
-        private readonly fopClosureCancellationView: FopClosureCancellationView,
+        private readonly fopClosureCancellationService: FopClosureCancellationService,
     ) {}
 
     async handler(args: Context): Promise<ActionResult> {
@@ -32,11 +29,9 @@ export default class CancelApplicationAction implements GrpcAppAction<Context> {
             session: { user },
         } = args
 
-        const processCode = await this.fopClosureDataService.withApplicationLock(
+        return await this.fopClosureDataService.withApplicationLock(
             applicationId,
             async () => await this.fopClosureCancellationService.cancelApplication(user.identifier, applicationId, force),
         )
-
-        return this.fopClosureCancellationView.toScreen(processCode)
     }
 }

@@ -16,11 +16,11 @@ import { FopClosureApplication, FopClosureApplicationStatuses } from '#models/fo
 import { ApplicationData } from '#models/fopClosureApplicationData.types.js'
 
 import { dbUtils, findApplication } from '#tests/utils/dbUtils.js'
-import { getExpectedContactsInputBlockOrg } from '#tests/utils/designSystem/fopClosure.js'
+import { getExpectedProcessCodeView } from '#tests/utils/designSystem/shared.js'
 import { getApp } from '#tests/utils/getApp.js'
 
 import { AppConfig } from '#configs/config.types.js'
-import { PrivateEntrepreneurServicePublicClient } from '#generated/index.js'
+import { DesignSystemResponse, PrivateEntrepreneurServicePublicClient } from '#generated/index.js'
 import FopClosureApplicationRepository from '#repositories/fopClosureApplication.js'
 import FopClosureApplicationDataRepository from '#repositories/fopClosureApplicationData.js'
 
@@ -28,7 +28,7 @@ const applicationNotFoundMessage = 'Application not found'
 const supergenErrorMessage = 'SuperGen is unavailable'
 const sessionPhoneNumber = '+380670000000'
 const sessionEmail = 'session@example.com'
-const phoneNumber = '380950050505'
+const phone = '380950050505'
 const storedPhoneNumber = '+380950050505'
 const email = 'applicant@example.com'
 const newFileId = 'new-pdf-file-id'
@@ -45,7 +45,6 @@ function getApplicationData(session: UserSession): ApplicationData {
         rnokpp: itn,
         phoneNumber: sessionPhoneNumber,
         email: sessionEmail,
-        hashedFiles: [{ fileName: 'application.pdf', fileHash: 'pdf-hash' }],
     }
 }
 
@@ -113,7 +112,7 @@ describe(`Action ${SaveApplicationContactsAction.name}`, () => {
     const saveApplicationContacts = async (
         session: UserSession,
         applicationId: string,
-        contacts: { phoneNumber: string; email: string } = { phoneNumber, email },
+        contacts: { phone: string; email: string } = { phone, email },
     ): Promise<ActionResult> =>
         await privateEntrepreneurServiceClient.saveFopClosureApplicationContacts(
             { applicationId, ...contacts },
@@ -124,9 +123,9 @@ describe(`Action ${SaveApplicationContactsAction.name}`, () => {
         it('should save the contacts, form the PDF, move the draft to signatureAwaiting and return the confirmation step', async () => {
             // Arrange
             const session = testKit.session.getUserSession()
-            const { hashedFiles, ...data } = getApplicationData(session)
+            const data = getApplicationData(session)
 
-            const draft = await seedDraft(session.user.identifier, { ...data, hashedFiles })
+            const draft = await seedDraft(session.user.identifier, data)
 
             // Act
             const result = await saveApplicationContacts(session, draft.applicationId)
@@ -149,53 +148,7 @@ describe(`Action ${SaveApplicationContactsAction.name}`, () => {
             expect(fileClient.deleteStorageFile).not.toHaveBeenCalled()
         })
 
-        it('should replace the PDF and keep the status when the user comes back to the contacts', async () => {
-            // Arrange
-            const session = testKit.session.getUserSession()
-
-            const application = await seedDraft(session.user.identifier, getApplicationData(session), {
-                status: FopClosureApplicationStatuses.SignatureAwaiting,
-                applicationFileId: previousFileId,
-            })
-
-            // Act
-            await saveApplicationContacts(session, application.applicationId)
-
-            // Assert
-            const updated = await findApplication(application.applicationId)
-
-            expect(updated).toMatchObject({ status: FopClosureApplicationStatuses.SignatureAwaiting, applicationFileId: newFileId })
-            expect(updated?.statusHistory.map(({ status }) => status)).toEqual([FopClosureApplicationStatuses.SignatureAwaiting])
-            expect((await fopClosureApplicationDataRepository.getSafe(application.dataId!))?.hashedFiles).toBeUndefined()
-            expect(fileClient.deleteStorageFile).toHaveBeenCalledExactlyOnceWith({ id: previousFileId })
-        })
-
-        it('should upload every application PDF under its own name with the backup TTL', async () => {
-            // Arrange
-            const session = testKit.session.getUserSession()
-
-            const application = await seedDraft(session.user.identifier, getApplicationData(session), {
-                status: FopClosureApplicationStatuses.SignatureAwaiting,
-                applicationFileId: previousFileId,
-            })
-
-            // Act
-            await saveApplicationContacts(session, application.applicationId)
-            await saveApplicationContacts(session, application.applicationId)
-
-            // Assert
-            const { applicationFileName, fileTtlS } = config.fopClosure.application
-            const fileNameSuffix = `-${applicationFileName}-${application.applicationId}.pdf`
-            const uploads = vi.mocked(fileClient.uploadPrivateFile).mock.calls.map(([request]) => request)
-
-            expect(uploads).toEqual([
-                expect.objectContaining({ fileName: expect.stringContaining(fileNameSuffix), expiresInSeconds: fileTtlS }),
-                expect.objectContaining({ fileName: expect.stringContaining(fileNameSuffix), expiresInSeconds: fileTtlS }),
-            ])
-            expect(uploads[0]?.fileName).not.toBe(uploads[1]?.fileName)
-        })
-
-        it('should keep the data, the status and the previous PDF when the PDF cannot be formed', async () => {
+        it(`should return ${ProcessCodes.ApplicationStatusChanged} processCode and keep the data and the PDF once the application awaits the signature`, async () => {
             // Arrange
             const session = testKit.session.getUserSession()
             const data = getApplicationData(session)
@@ -205,6 +158,45 @@ describe(`Action ${SaveApplicationContactsAction.name}`, () => {
                 applicationFileId: previousFileId,
             })
 
+            // Act
+            const result = await saveApplicationContacts(session, application.applicationId)
+
+            // Assert
+            expect(result).toEqual<ActionResult>({ processCode: ProcessCodes.ApplicationStatusChanged })
+            expect(await fopClosureApplicationDataRepository.getSafe(application.dataId!)).toEqual<ApplicationData>(data)
+            expect(await findApplication(application.applicationId)).toMatchObject({
+                status: FopClosureApplicationStatuses.SignatureAwaiting,
+                applicationFileId: previousFileId,
+            })
+            expect(supergenClient.createPdf).not.toHaveBeenCalled()
+            expect(fileClient.deleteStorageFile).not.toHaveBeenCalled()
+        })
+
+        it('should upload the application PDF under its own name with the backup TTL', async () => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+
+            const draft = await seedDraft(session.user.identifier, getApplicationData(session))
+
+            // Act
+            await saveApplicationContacts(session, draft.applicationId)
+
+            // Assert
+            const { applicationFileName, fileTtlS } = config.fopClosure.application
+            const fileNameSuffix = `-${applicationFileName}-${draft.applicationId}.pdf`
+
+            expect(fileClient.uploadPrivateFile).toHaveBeenCalledExactlyOnceWith(
+                expect.objectContaining({ fileName: expect.stringContaining(fileNameSuffix), expiresInSeconds: fileTtlS }),
+            )
+        })
+
+        it('should keep the data and the draft status when the PDF cannot be formed', async () => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+            const data = getApplicationData(session)
+
+            const application = await seedDraft(session.user.identifier, data)
+
             vi.spyOn(supergenClient, 'createPdf').mockRejectedValueOnce(new Error(supergenErrorMessage))
 
             // Act & Assert
@@ -212,15 +204,12 @@ describe(`Action ${SaveApplicationContactsAction.name}`, () => {
                 message: expect.stringContaining(supergenErrorMessage),
             })
             expect(await fopClosureApplicationDataRepository.getSafe(application.dataId!)).toEqual<ApplicationData>(data)
-            expect(await findApplication(application.applicationId)).toMatchObject({
-                status: FopClosureApplicationStatuses.SignatureAwaiting,
-                applicationFileId: previousFileId,
-            })
+            expect(await findApplication(application.applicationId)).toMatchObject({ status: FopClosureApplicationStatuses.Draft })
             expect(fileClient.uploadPrivateFile).not.toHaveBeenCalled()
             expect(fileClient.deleteStorageFile).not.toHaveBeenCalled()
         })
 
-        it('should show the saved contacts on the contacts screen', async () => {
+        it(`should not open the contacts screen again after saving: ${ProcessCodes.ApplicationStatusChanged} processCode`, async () => {
             // Arrange
             const session = testKit.session.getUserSession()
 
@@ -234,7 +223,7 @@ describe(`Action ${SaveApplicationContactsAction.name}`, () => {
             )
 
             // Assert
-            expect(result.body).toContainEqual(getExpectedContactsInputBlockOrg(phoneNumber.slice(3), email))
+            expect(result).toEqual<DesignSystemResponse>(getExpectedProcessCodeView(ProcessCodes.ApplicationStatusChanged))
         })
     })
 
@@ -270,7 +259,7 @@ describe(`Action ${SaveApplicationContactsAction.name}`, () => {
             const draft = await seedDraft(session.user.identifier, data)
 
             // Act & Assert
-            await expect(saveApplicationContacts(session, draft.applicationId, { phoneNumber: value, email })).rejects.toMatchObject({
+            await expect(saveApplicationContacts(session, draft.applicationId, { phone: value, email })).rejects.toMatchObject({
                 message: expect.stringContaining('validation'),
             })
             expect(await fopClosureApplicationDataRepository.getSafe(draft.dataId!)).toEqual<ApplicationData>(data)
@@ -285,7 +274,7 @@ describe(`Action ${SaveApplicationContactsAction.name}`, () => {
                 const draft = await seedDraft(session.user.identifier, getApplicationData(session))
 
                 // Act & Assert
-                await expect(saveApplicationContacts(session, draft.applicationId, { phoneNumber, email: value })).rejects.toMatchObject({
+                await expect(saveApplicationContacts(session, draft.applicationId, { phone, email: value })).rejects.toMatchObject({
                     message: expect.stringContaining('validation'),
                 })
             },

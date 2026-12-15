@@ -1,21 +1,32 @@
-import { Logger, UserTokenData } from '@diia-inhouse/types'
+import { HttpStatusCode, Logger, UserTokenData } from '@diia-inhouse/types'
 
 import AuthService from '#services/auth.js'
 import { AuthMethods, AuthSchemaCodes } from '#services/auth.types.js'
 import DiiaSignatureService from '#services/diiaSignature.js'
+import DocumentsService from '#services/documents.js'
+import { IdentityDocumentsToProcess } from '#services/documents.types.js'
 import UserDocumentsService from '#services/userDocuments.js'
 
 import EdrProvider from '#providers/edr/index.js'
 import { EdrSubjectStates, SearchSubjectsResult } from '#providers/edr/types.js'
 
-import { EdrRegistryRestriction, ServiceRestriction, ServiceRestrictions, SigningRestriction } from './restriction.types.js'
+import {
+    ApplicantRestriction,
+    EdrRegistryRestriction,
+    IdentityDocumentRestriction,
+    ServiceRestriction,
+    ServiceRestrictions,
+} from './restriction.types.js'
 
 export default class FopClosureRestrictionService {
     private readonly registeredSubjectState: number = EdrSubjectStates.Registered
 
+    private readonly registryUnavailableStatus: number = HttpStatusCode.INTERNAL_SERVER_ERROR
+
     constructor(
         private readonly logger: Logger,
         private readonly userDocumentsService: UserDocumentsService,
+        private readonly documentsService: DocumentsService,
         private readonly diiaSignatureService: DiiaSignatureService,
         private readonly authService: AuthService,
         private readonly edrProvider: EdrProvider,
@@ -24,37 +35,51 @@ export default class FopClosureRestrictionService {
     async checkServiceInfoRestriction(user: UserTokenData, nfc?: boolean): Promise<ServiceRestriction | undefined> {
         const { identifier: userIdentifier, itn, mobileUid } = user
 
-        if (!(await this.userDocumentsService.hasUserTaxpayerCard(userIdentifier))) {
-            return ServiceRestrictions.MissingTaxpayerCard
-        }
-
-        const edrRegistryRestriction = await this.checkEdrRegistryRestriction(itn)
-        if (edrRegistryRestriction) {
-            return edrRegistryRestriction
-        }
-
-        if (!(await this.userDocumentsService.hasUserIdentityDocument(userIdentifier))) {
-            return ServiceRestrictions.MissingIdentityDocuments
+        const applicantRestriction = await this.checkApplicantRestriction(user)
+        if (applicantRestriction) {
+            return applicantRestriction
         }
 
         if (await this.isNfcRequired(userIdentifier, mobileUid, nfc)) {
             return ServiceRestrictions.MissingNfc
         }
+
+        return await this.checkEdrRegistryRestriction(itn)
     }
 
-    async checkSigningRestriction(user: UserTokenData, nfc?: boolean): Promise<SigningRestriction | undefined> {
-        const { identifier: userIdentifier, mobileUid } = user
-
-        if (!(await this.userDocumentsService.hasUserTaxpayerCard(userIdentifier))) {
+    async checkApplicantRestriction(user: UserTokenData): Promise<ApplicantRestriction | undefined> {
+        if (!(await this.userDocumentsService.hasUserTaxpayerCard(user.identifier))) {
             return ServiceRestrictions.MissingTaxpayerCard
         }
 
-        if (!(await this.userDocumentsService.hasUserIdentityDocument(userIdentifier))) {
-            return ServiceRestrictions.MissingIdentityDocuments
+        return await this.checkIdentityDocumentRestriction(user)
+    }
+
+    private async checkIdentityDocumentRestriction(user: UserTokenData): Promise<IdentityDocumentRestriction | undefined> {
+        const identityDocuments = await this.getIdentityDocumentsSafe(user)
+
+        if (!identityDocuments) {
+            return ServiceRestrictions.DemographicRegistryUnavailable
         }
 
-        if (await this.isNfcRequired(userIdentifier, mobileUid, nfc)) {
-            return ServiceRestrictions.MissingNfc
+        if (identityDocuments.some(({ data }) => data.length > 0)) {
+            return
+        }
+
+        if (identityDocuments.some(({ status }) => status >= this.registryUnavailableStatus)) {
+            return ServiceRestrictions.DemographicRegistryUnavailable
+        }
+
+        return ServiceRestrictions.MissingIdentityDocuments
+    }
+
+    private async getIdentityDocumentsSafe(user: UserTokenData): Promise<IdentityDocumentsToProcess[] | undefined> {
+        try {
+            return await this.documentsService.getIdentityDocumentsToProcess(user)
+        } catch (err) {
+            this.logger.error('Failed to get identity documents', { err })
+
+            return
         }
     }
 

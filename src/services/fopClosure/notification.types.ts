@@ -13,18 +13,18 @@ export type MessageTemplateCode = (typeof MessageTemplateCodes)[keyof typeof Mes
 export interface FopClosureNotifyParams {
     templateCode: MessageTemplateCode
     userIdentifier: string
-    applicationId: string
+    resourceId?: string
     templateParams?: CreateNotificationWithPushesParams['templateParams']
 }
 
 export const MessageActionTypes = {
-    FopClosure: 'FOPclosure',
+    FopClosure: 'fopClosure',
 } as const
 
 export type MessageActionType = (typeof MessageActionTypes)[keyof typeof MessageActionTypes]
 
 export const MessageActionSubtypes = {
-    HomeFopClosure: 'home_FOP_closure',
+    HomeFopClosure: 'homeFopClosure',
 } as const
 
 export type MessageActionSubtype = (typeof MessageActionSubtypes)[keyof typeof MessageActionSubtypes]

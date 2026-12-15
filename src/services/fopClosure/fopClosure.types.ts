@@ -9,7 +9,7 @@ export type NextStep = (typeof NextSteps)[keyof typeof NextSteps]
 export const ActionTypes = {
     Back: 'back',
     Faq: 'faq',
-    Home: 'home_FOP_closure',
+    Home: 'home_fop_closure',
     ApplicationClosureStart: 'application_closure_start',
     ApplicationClosureContacts: 'application_closure_contacts',
     ApplicationClosureData: 'application_closure_data',
@@ -17,13 +17,19 @@ export const ActionTypes = {
     PdfApplicationClosure: 'pdf_application_closure',
     PdfResultApplicationClosure: 'pdf_result_application_closure',
     CancelApplicationClosure: 'cancel_application_closure',
+    FopDetails: 'fop_details',
     Sign: 'sign',
 } as const
 
 export type ActionType = (typeof ActionTypes)[keyof typeof ActionTypes]
 
+export const HomeActionSubtypes = {
+    NewApplication: 'newApplication',
+} as const
+
 export const FinalScreenCodes = {
-    FopClosureSuccess: 'FOP_closure_success',
+    FopClosureSuccess: 'fopClosureSuccess',
+    FopClosureCancelled: 'fopClosureCancelled',
 } as const
 
 export type FinalScreenCode = (typeof FinalScreenCodes)[keyof typeof FinalScreenCodes]
@@ -38,8 +44,8 @@ export const ProcessCodes = {
     EdrRegistryUnavailable: 115101003,
     /** Дані не знайдено - Єдиний державний реєстр не містить відомостей про суб'єкт господарювання за вашим РНОКПП */
     EdrSubjectNotFound: 115101004,
-    /** Послуга недоступна - Необхідно створити Дія.Підпис, але на іншому пристрої — з підтримкою NFC для зчитування документів */
-    MissingNfc: 115101006,
+    /** Реєстр недоступний - Демографічний реєстр тимчасово недоступний. Спробуйте, будь ласка, пізніше */
+    DemographicRegistryUnavailable: 115101005,
     /** Послуга недоступна - Відсутній документ, що посвідчує особу: ID-картка, закордонний паспорт або посвідка на проживання */
     MissingIdentityDocuments: 115101007,
     /** Ви вже подали нову заяву - Нову заяву зараз опрацьовують, і ми повідомимо, щойно буде результат */

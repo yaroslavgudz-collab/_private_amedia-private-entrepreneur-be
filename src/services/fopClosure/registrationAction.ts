@@ -3,6 +3,7 @@ import { Logger } from '@diia-inhouse/types'
 import EdrProvider from '#providers/edr/index.js'
 import { CheckSubjectAutoStopResponse, EdrCheckSubjectAutoStopErrorCode, EdrCheckSubjectAutoStopErrorCodes } from '#providers/edr/types.js'
 
+import FopClosureEdrErrorService from './edrError.js'
 import { ProcessCode, ProcessCodes } from './fopClosure.types.js'
 import { RegistrationActionCheckResult } from './registrationAction.types.js'
 
@@ -20,6 +21,7 @@ export default class FopClosureRegistrationActionService {
     constructor(
         private readonly logger: Logger,
         private readonly edrProvider: EdrProvider,
+        private readonly fopClosureEdrErrorService: FopClosureEdrErrorService,
     ) {}
 
     async checkRegistrationAction(rnokpp: string): Promise<RegistrationActionCheckResult> {
@@ -33,13 +35,12 @@ export default class FopClosureRegistrationActionService {
             return { isAllowed: true, rfId }
         }
 
-        if (!errors?.length) {
-            return { isAllowed: false, processCode: ProcessCodes.EdrSubjectNotFound }
+        const primaryError = this.fopClosureEdrErrorService.getPrimaryError(errors ?? [])
+        if (!primaryError) {
+            return { isAllowed: false, processCode: ProcessCodes.EdrRegistryUnavailable }
         }
 
-        const processCode = errors.map(({ code }) => this.getProcessCode(code)).find((code) => code !== undefined)
-
-        return { isAllowed: false, processCode: processCode ?? ProcessCodes.EdrRegistryUnavailable }
+        return { isAllowed: false, processCode: this.getProcessCode(primaryError.code) ?? ProcessCodes.EdrRegistryUnavailable }
     }
 
     private async checkSubjectAutoStopSafe(rnokpp: string): Promise<CheckSubjectAutoStopResponse | undefined> {

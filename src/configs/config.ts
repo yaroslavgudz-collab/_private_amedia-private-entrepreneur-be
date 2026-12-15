@@ -53,6 +53,7 @@ export default async (envService: EnvService, serviceName: string) =>
         grpc: {
             authServiceAddress: EnvService.getVar('GRPC_AUTH_SERVICE_ADDRESS', 'string'),
             diiaSignatureServiceAddress: EnvService.getVar('GRPC_DIIA_SIGNATURE_SERVICE_ADDRESS', 'string'),
+            documentsServiceAddress: EnvService.getVar('GRPC_DOCUMENTS_SERVICE_ADDRESS', 'string'),
             fileServiceAddress: EnvService.getVar('GRPC_FILE_SERVICE_ADDRESS', 'string'),
             supergenServiceAddress: EnvService.getVar('GRPC_SUPERGEN_SERVICE_ADDRESS', 'string'),
             userServiceAddress: EnvService.getVar('GRPC_USER_SERVICE_ADDRESS', 'string'),
@@ -143,13 +144,13 @@ export default async (envService: EnvService, serviceName: string) =>
                 /** Тайм-аут запитів до ЄДР у запиті користувача (ms): пошук ФОП, перевірка можливості реєстраційної дії */
                 requestTimeoutMs: EnvService.getVar('FOP_CLOSURE_EDR_EXTERNAL_TIMEOUT', 'number', DurationMs.Second * 10),
                 /**
-                 * Тайм-аут подачі заяви `register-auto-stop` (ms). Подача йде у фоновому workflow, тож чекаємо довше,
+                 * Тайм-аут подачі заяви `register-subject-auto-stop` (ms). Подача йде у фоновому workflow, тож чекаємо довше,
                  * як ветерани (ЄДРВВ, 25 с) і будівельне повідомлення (ЄДЕССБ, 30 с). Має бути меншим за
                  * `startToCloseTimeout` activity `submitApplication` у workflow (1 хв)
                  */
                 submissionTimeoutMs: EnvService.getVar('FOP_CLOSURE_EDR_SUBMISSION_TIMEOUT', 'number', DurationMs.Second * 30),
                 /**
-                 * Тайм-аут отримання виписки `operation-extract` (ms). Виписку отримує фоновий workflow, тож чекаємо, як на подачу.
+                 * Тайм-аут отримання виписки `subject-auto-stop-extract` (ms). Виписку отримує фоновий workflow, тож чекаємо, як на подачу.
                  * Має бути меншим за `startToCloseTimeout` activity `fetchExtract` у workflow (1 хв)
                  */
                 extractTimeoutMs: EnvService.getVar('FOP_CLOSURE_EDR_EXTRACT_TIMEOUT', 'number', DurationMs.Second * 30),

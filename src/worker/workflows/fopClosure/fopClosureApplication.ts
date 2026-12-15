@@ -10,7 +10,7 @@ import {
     sleep,
 } from '@diia-inhouse/workflow/operations'
 
-import { ActivityFailureTypes } from '#worker/activities/fopClosure/application.types.js'
+import { type ActivityFailureType, ActivityFailureTypes } from '#worker/activities/fopClosure/application.types.js'
 import type { workerActivities } from '#worker/activities/index.js'
 
 import { lifecycleActivities } from './activityProxies.js'
@@ -114,7 +114,7 @@ export class FopClosureApplicationWorkflow {
         try {
             submissionResult = await submissionActivities.submitApplication({ applicationId })
         } catch (err) {
-            if (this.isApplicationNotSending(err)) {
+            if (this.hasActivityFailureType(err, ActivityFailureTypes.ApplicationNotSending)) {
                 log.info('FOP closure application has already left sending, nothing to submit', { applicationId })
 
                 return null
@@ -129,9 +129,11 @@ export class FopClosureApplicationWorkflow {
 
             log.error('FOP closure application submission failed', { applicationId, err })
 
-            const reasonCode = isSubmissionImpossible
-                ? WorkflowExpiredReasonCodes.SendingFailed
-                : WorkflowExpiredReasonCodes.SendingUnconfirmed
+            const isSubmissionUnconfirmed =
+                isSubmissionBudgetExhausted || this.hasActivityFailureType(err, ActivityFailureTypes.SubmissionUnconfirmed)
+            const reasonCode = isSubmissionUnconfirmed
+                ? WorkflowExpiredReasonCodes.SendingUnconfirmed
+                : WorkflowExpiredReasonCodes.SendingFailed
 
             await lifecycleActivities.expireApplication({ applicationId, reasonCode })
 
@@ -152,12 +154,12 @@ export class FopClosureApplicationWorkflow {
         return WorkflowStatuses.Accepted
     }
 
-    private isApplicationNotSending(err: unknown): boolean {
+    private hasActivityFailureType(err: unknown, type: ActivityFailureType): boolean {
         if (!(err instanceof ActivityFailure) || !(err.cause instanceof ApplicationFailure)) {
             return false
         }
 
-        return err.cause.type === ActivityFailureTypes.ApplicationNotSending
+        return err.cause.type === type
     }
 
     private async fetchExtract(applicationId: string): Promise<void> {

@@ -47,7 +47,7 @@ export function getExpectedTopGroup(): DSTopGroupItem[] {
                 iconRight: {
                     code: Icon.whiteFaq,
                     accessibilityDescription: localesFopClosure['topGroup.navigationPanelMlcV2.iconRight.accessibilityDescription'],
-                    action: { type: ActionTypes.Faq },
+                    action: { type: ActionTypes.Faq, resource: 'fopClosure' },
                 },
             },
         },
@@ -197,7 +197,7 @@ export function getExpectedNewApplicationButton(): DSBottomGroupItem {
             label: localesFopClosure['home.bottomGroup.btnNewApplication.label'],
             componentId: 'btn_primary_default',
             actions: [],
-            action: { type: ActionTypes.ApplicationClosureStart },
+            action: { type: 'home_fop_closure', subtype: 'newApplication' },
         },
     }
 }
@@ -220,6 +220,16 @@ export function getExpectedContinueApplicationButton(applicationId: string): DSB
             componentId: 'btn_primary_default',
             actions: [],
             action: { type: ActionTypes.ApplicationClosureContacts, resource: applicationId },
+        },
+    }
+}
+
+export function getExpectedFopDetailsButton(): DSBottomGroupItem {
+    return {
+        btnPlainAtm: {
+            label: localesFopClosure['home.bottomGroup.btnFopDetails.label'],
+            componentId: 'btn_plain',
+            action: { type: 'fop_details' },
         },
     }
 }
@@ -552,7 +562,7 @@ export function getExpectedFinalScreenBottomGroup(): DSBottomGroupItem[] {
                 label: localesFopClosure['finalScreen.bottomGroup.btnPrimaryDefaultAtm.label'],
                 componentId: 'btn_primary_default',
                 actions: [],
-                action: { type: ActionTypes.Home },
+                action: { type: 'home_fop_closure' },
             },
         },
     ]
@@ -582,7 +592,7 @@ export function getExpectedCancellationBottomGroup(): DSBottomGroupItem[] {
                 label: localesFopClosure['cancellation.bottomGroup.btnPrimaryDefaultAtm.label'],
                 componentId: 'btn_primary_default',
                 actions: [],
-                action: { type: ActionTypes.Home },
+                action: { type: 'home_fop_closure' },
             },
         },
     ]

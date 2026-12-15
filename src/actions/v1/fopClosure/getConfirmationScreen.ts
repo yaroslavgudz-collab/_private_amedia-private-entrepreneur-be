@@ -29,7 +29,7 @@ export default class GetConfirmationScreenAction implements GrpcAppAction<Contex
             session: { user },
         } = args
 
-        const result = await this.fopClosureConfirmationService.getConfirmationData(user.identifier, applicationId)
+        const result = await this.fopClosureConfirmationService.getConfirmationData(user, applicationId)
 
         return this.fopClosureConfirmationView.toScreen(result)
     }

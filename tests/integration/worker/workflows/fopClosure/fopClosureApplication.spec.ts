@@ -263,7 +263,7 @@ describe(`Workflow ${processFopClosureApplicationWorkflow.name}`, () => {
                     submitApplication: async () => {
                         attempts += 1
 
-                        return { isAccepted: false, isRequestInvalid: false, rejectionReason }
+                        return { isAccepted: false, isRejected: true, rejectionReason }
                     },
                     rejectApplication: async ({ rejectionReason: reason }) => {
                         rejectedWith = reason
@@ -344,7 +344,7 @@ describe(`Workflow ${processFopClosureApplicationWorkflow.name}`, () => {
 
         it.each([
             { name: 'the application data is missing', type: ActivityFailureTypes.MissingApplicationData },
-            { name: 'the registry does not take the request', type: ActivityFailureTypes.InvalidRegistryRequest },
+            { name: 'the registry did not register the application', type: ActivityFailureTypes.SubmissionFailed },
         ])(`should expire the application with ${FopClosureApplicationReasonCodes.SendingFailed} at once when $name`, async ({ type }) => {
             // Arrange
             let attempts = 0
@@ -367,6 +367,34 @@ describe(`Workflow ${processFopClosureApplicationWorkflow.name}`, () => {
 
             // Assert
             expect({ attempts, expiredWith }).toEqual({ attempts: 1, expiredWith: FopClosureApplicationReasonCodes.SendingFailed })
+        })
+
+        it(`should expire the application with ${FopClosureApplicationReasonCodes.SendingUnconfirmed} at once when the registry result is unknown`, async () => {
+            // Arrange
+            let attempts = 0
+            let expiredWith: FopClosureApplicationExpiredReasonCode | undefined
+
+            // Act
+            const result = await runWorkflow(
+                createActivities({
+                    submitApplication: async () => {
+                        attempts += 1
+
+                        throw ApplicationFailure.nonRetryable('Submission result is unknown', ActivityFailureTypes.SubmissionUnconfirmed)
+                    },
+                    expireApplication: async ({ reasonCode }) => {
+                        expiredWith = reasonCode
+                    },
+                }),
+                signAndWait,
+            )
+
+            // Assert
+            expect({ result, attempts, expiredWith }).toEqual({
+                result: { status: WorkflowStatuses.Expired },
+                attempts: 1,
+                expiredWith: FopClosureApplicationReasonCodes.SendingUnconfirmed,
+            })
         })
 
         it('should finish without a status and without the expiry when the application is no longer sending', async () => {

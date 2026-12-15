@@ -7,6 +7,7 @@ import { Types } from '@diia-inhouse/db'
 import { ChipStatusAtmType, TableBlockOrgV2 } from '@diia-inhouse/design-system'
 import { ExternalCommunicator } from '@diia-inhouse/diia-queue'
 import { DiiaSignaturePrivateClient } from '@diia-inhouse/diia-signature-service-client'
+import { DocumentsServiceClient } from '@diia-inhouse/documents-service-client'
 import { AccessDeniedError, ApiError } from '@diia-inhouse/errors'
 import { FileClient } from '@diia-inhouse/file-service-client'
 import TestKit from '@diia-inhouse/test'
@@ -19,8 +20,9 @@ import { ActionResult } from '#actions/v1/fopClosure/getServiceInfo.types.js'
 
 import { AuthMethods, AuthSchemaCodes } from '#services/auth.types.js'
 import { ProcessCodes } from '#services/fopClosure/fopClosure.types.js'
+import FopClosureRestrictionService from '#services/fopClosure/restriction.js'
 import { ServiceRestrictions } from '#services/fopClosure/restriction.types.js'
-import { DocumentTypes, IdentityDocumentTypes } from '#services/user.types.js'
+import { DocumentTypes } from '#services/user.types.js'
 
 import EdrProvider from '#providers/edr/index.js'
 import { EdrSubject, EdrSubjectStates } from '#providers/edr/types.js'
@@ -32,9 +34,11 @@ import {
 } from '#models/fopClosureApplication.types.js'
 import { ApplicationData } from '#models/fopClosureApplicationData.types.js'
 
+import { getDocumentsToProcessResponse } from '#tests/mocks/documents.js'
 import { dbUtils, findApplication } from '#tests/utils/dbUtils.js'
 import {
     getExpectedContinueApplicationButton,
+    getExpectedFopDetailsButton,
     getExpectedHomeCancelApplicationButton,
     getExpectedNewApplicationButton,
     getExpectedOnboardingScreen,
@@ -111,6 +115,7 @@ describe(`Action ${GetServiceInfoAction.name}`, () => {
     let app: Awaited<ReturnType<typeof getApp>>
     let privateEntrepreneurServiceClient: PrivateEntrepreneurServicePublicClient
     let userServiceClient: UserServiceClient
+    let documentsServiceClient: DocumentsServiceClient
     let diiaSignaturePrivateClient: DiiaSignaturePrivateClient
     let authServicePrivateClient: AuthServiceClient
     let fileClient: FileClient
@@ -126,6 +131,7 @@ describe(`Action ${GetServiceInfoAction.name}`, () => {
         testKit = app.container.resolve('testKit')
         privateEntrepreneurServiceClient = app.container.resolve('privateEntrepreneurServiceClient')
         userServiceClient = app.container.resolve<UserServiceClient>('userServiceClient')
+        documentsServiceClient = app.container.resolve<DocumentsServiceClient>('documentsServiceClient')
         diiaSignaturePrivateClient = app.container.resolve<DiiaSignaturePrivateClient>('diiaSignaturePrivateClient')
         authServicePrivateClient = app.container.resolve<AuthServiceClient>('authServicePrivateClient')
         fileClient = app.container.resolve<FileClient>('fileClient')
@@ -136,6 +142,12 @@ describe(`Action ${GetServiceInfoAction.name}`, () => {
         external = app.container.resolve<ExternalCommunicator>('external')
         utils = app.container.resolve('utils')
         config = app.container.resolve<AppConfig>('config')
+    })
+
+    beforeEach(() => {
+        vi.spyOn(documentsServiceClient, 'getDocumentsToProcess').mockResolvedValue(
+            getDocumentsToProcessResponse({ internalPassport: [{}] }),
+        )
     })
 
     afterEach(() => {
@@ -205,6 +217,7 @@ describe(`Action ${GetServiceInfoAction.name}`, () => {
                 userIdentifier: session.user.identifier,
                 filters: [{ oneOf: [{ documentType: DocumentTypes.TaxpayerCard, docStatus: [DocStatus.Ok] }] }],
             })
+            expect(documentsServiceClient.getDocumentsToProcess).not.toHaveBeenCalled()
             expect(edrSpy).not.toHaveBeenCalled()
             expect(diiaIdSpy).not.toHaveBeenCalled()
         })
@@ -219,13 +232,14 @@ describe(`Action ${GetServiceInfoAction.name}`, () => {
             const diiaIdSpy = vi.spyOn(diiaSignaturePrivateClient, 'hasDiiaIdIdentifierV2')
 
             // Act
-            const result = await privateEntrepreneurServiceClient.getFopClosureServiceInfo({ nfc: false }, clientCallOptions({ session }))
+            const result = await privateEntrepreneurServiceClient.getFopClosureServiceInfo({ nfc: true }, clientCallOptions({ session }))
 
             // Assert
             expect(result).toEqual<ActionResult>(getExpectedProcessCodeView(ProcessCodes.EdrRegistryUnavailable))
             expect(edrProvider.searchSubjects).toHaveBeenCalledWith(session.user.itn)
             expect(autoStopSpy).not.toHaveBeenCalled()
             expect(userServiceClient.hasDocuments).toHaveBeenCalledOnce()
+            expect(documentsServiceClient.getDocumentsToProcess).toHaveBeenCalledOnce()
             expect(diiaIdSpy).not.toHaveBeenCalled()
         })
 
@@ -237,7 +251,7 @@ describe(`Action ${GetServiceInfoAction.name}`, () => {
             vi.spyOn(edrProvider, 'searchSubjects').mockResolvedValueOnce({ isFound: false })
 
             // Act
-            const result = await privateEntrepreneurServiceClient.getFopClosureServiceInfo({ nfc: false }, clientCallOptions({ session }))
+            const result = await privateEntrepreneurServiceClient.getFopClosureServiceInfo({ nfc: true }, clientCallOptions({ session }))
 
             // Assert
             expect(result).toEqual<ActionResult>(getExpectedProcessCodeView(ProcessCodes.EdrSubjectNotFound))
@@ -253,7 +267,7 @@ describe(`Action ${GetServiceInfoAction.name}`, () => {
                 .mockResolvedValueOnce({ errors: { code: HttpStatusCode.NOT_FOUND, message: 'Subject not found' } })
 
             // Act
-            const result = await privateEntrepreneurServiceClient.getFopClosureServiceInfo({ nfc: false }, clientCallOptions({ session }))
+            const result = await privateEntrepreneurServiceClient.getFopClosureServiceInfo({ nfc: true }, clientCallOptions({ session }))
 
             // Assert
             expect(result).toEqual<ActionResult>(getExpectedProcessCodeView(ProcessCodes.EdrSubjectNotFound))
@@ -274,7 +288,7 @@ describe(`Action ${GetServiceInfoAction.name}`, () => {
             })
 
             // Act
-            const result = await privateEntrepreneurServiceClient.getFopClosureServiceInfo({ nfc: false }, clientCallOptions({ session }))
+            const result = await privateEntrepreneurServiceClient.getFopClosureServiceInfo({ nfc: true }, clientCallOptions({ session }))
 
             // Assert
             expect(result).toEqual<ActionResult>(getExpectedProcessCodeView(ProcessCodes.EdrRegistryUnavailable))
@@ -288,7 +302,7 @@ describe(`Action ${GetServiceInfoAction.name}`, () => {
             vi.spyOn(external, 'receiveDirect').mockResolvedValueOnce({})
 
             // Act
-            const result = await privateEntrepreneurServiceClient.getFopClosureServiceInfo({ nfc: false }, clientCallOptions({ session }))
+            const result = await privateEntrepreneurServiceClient.getFopClosureServiceInfo({ nfc: true }, clientCallOptions({ session }))
 
             // Assert
             expect(result).toEqual<ActionResult>(getExpectedRestrictionScreen(ServiceRestrictions.FopAlreadyClosed))
@@ -310,13 +324,14 @@ describe(`Action ${GetServiceInfoAction.name}`, () => {
 
                 // Act
                 const result = await privateEntrepreneurServiceClient.getFopClosureServiceInfo(
-                    { nfc: false },
+                    { nfc: true },
                     clientCallOptions({ session }),
                 )
 
                 // Assert
                 expect(result).toEqual<ActionResult>(getExpectedRestrictionScreen(ServiceRestrictions.FopAlreadyClosed))
                 expect(userServiceClient.hasDocuments).toHaveBeenCalledOnce()
+                expect(documentsServiceClient.getDocumentsToProcess).toHaveBeenCalledOnce()
                 expect(diiaIdSpy).not.toHaveBeenCalled()
             },
         )
@@ -345,9 +360,9 @@ describe(`Action ${GetServiceInfoAction.name}`, () => {
             const session = testKit.session.getUserSession()
 
             mockEligibleUser()
-            vi.spyOn(userServiceClient, 'hasDocuments')
-                .mockResolvedValueOnce({ hasDocuments: true, missingDocuments: [] })
-                .mockResolvedValueOnce({ hasDocuments: false, missingDocuments: Object.values(IdentityDocumentTypes) })
+            vi.spyOn(documentsServiceClient, 'getDocumentsToProcess').mockResolvedValueOnce(
+                getDocumentsToProcessResponse({ internalPassport: [], foreignPassport: [] }),
+            )
             const diiaIdSpy = vi.spyOn(diiaSignaturePrivateClient, 'hasDiiaIdIdentifierV2')
 
             // Act
@@ -355,20 +370,88 @@ describe(`Action ${GetServiceInfoAction.name}`, () => {
 
             // Assert
             expect(result).toEqual<ActionResult>(getExpectedRestrictionScreen(ServiceRestrictions.MissingIdentityDocuments))
-            expect(userServiceClient.hasDocuments).toHaveBeenLastCalledWith({
-                userIdentifier: session.user.identifier,
-                filters: [
-                    {
-                        oneOf: [
-                            { documentType: IdentityDocumentTypes.InternalPassport, docStatus: [DocStatus.Ok] },
-                            { documentType: IdentityDocumentTypes.ForeignPassport, docStatus: [DocStatus.Ok] },
-                            { documentType: IdentityDocumentTypes.ResidencePermitPermanent, docStatus: [DocStatus.Ok] },
-                            { documentType: IdentityDocumentTypes.ResidencePermitTemporary, docStatus: [DocStatus.Ok] },
-                        ],
-                    },
-                ],
-            })
+            expect(edrProvider.searchSubjects).not.toHaveBeenCalled()
+            expect(documentsServiceClient.getDocumentsToProcess).toHaveBeenCalledWith(
+                { documentTypes: ['internal-passport', 'foreign-passport', 'residence-permit-permanent', 'residence-permit-temporary'] },
+                expect.anything(),
+            )
             expect(diiaIdSpy).not.toHaveBeenCalled()
+        })
+
+        it(`should return ${ProcessCodes.DemographicRegistryUnavailable} processCode when the registry does not return the identity documents`, async () => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+
+            mockEligibleUser()
+            vi.spyOn(documentsServiceClient, 'getDocumentsToProcess').mockResolvedValueOnce(
+                getDocumentsToProcessResponse({ internalPassport: [], foreignPassport: [] }, HttpStatusCode.INTERNAL_SERVER_ERROR),
+            )
+            const diiaIdSpy = vi.spyOn(diiaSignaturePrivateClient, 'hasDiiaIdIdentifierV2')
+
+            // Act
+            const result = await privateEntrepreneurServiceClient.getFopClosureServiceInfo({ nfc: false }, clientCallOptions({ session }))
+
+            // Assert
+            expect(result).toEqual<ActionResult>(getExpectedProcessCodeView(ProcessCodes.DemographicRegistryUnavailable))
+            expect(edrProvider.searchSubjects).not.toHaveBeenCalled()
+            expect(diiaIdSpy).not.toHaveBeenCalled()
+        })
+
+        it(`should return ${ProcessCodes.DemographicRegistryUnavailable} processCode when documents service fails`, async () => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+
+            const error = new Error('Documents service is unavailable')
+            const restrictionService = app.container.resolve<FopClosureRestrictionService>('fopClosureRestrictionService')
+            const loggerSpy = vi.spyOn(restrictionService['logger'], 'error')
+
+            mockEligibleUser()
+            vi.spyOn(documentsServiceClient, 'getDocumentsToProcess').mockRejectedValueOnce(error)
+
+            // Act
+            const result = await privateEntrepreneurServiceClient.getFopClosureServiceInfo({ nfc: true }, clientCallOptions({ session }))
+
+            // Assert
+            expect(result).toEqual<ActionResult>(getExpectedProcessCodeView(ProcessCodes.DemographicRegistryUnavailable))
+            expect(edrProvider.searchSubjects).not.toHaveBeenCalled()
+            expect(loggerSpy).toHaveBeenCalledWith('Failed to get identity documents', { err: error })
+        })
+
+        it('should accept an identity document when the registry of another document type is unavailable', async () => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+
+            mockEligibleUser()
+            vi.spyOn(documentsServiceClient, 'getDocumentsToProcess').mockResolvedValueOnce({
+                ...getDocumentsToProcessResponse({ internalPassport: [] }, HttpStatusCode.INTERNAL_SERVER_ERROR),
+                ...getDocumentsToProcessResponse({ foreignPassport: [{}] }),
+            })
+
+            // Act
+            const result = await privateEntrepreneurServiceClient.getFopClosureServiceInfo({ nfc: true }, clientCallOptions({ session }))
+
+            // Assert
+            expect(result).toEqual<ActionResult>(getExpectedOnboardingScreen())
+            expect(edrProvider.searchSubjects).toHaveBeenCalledWith(session.user.itn)
+        })
+
+        it.each([
+            { documentType: 'internalPassport', response: getDocumentsToProcessResponse({ internalPassport: [{}] }) },
+            { documentType: 'foreignPassport', response: getDocumentsToProcessResponse({ foreignPassport: [{}] }) },
+            { documentType: 'residencePermitPermanent', response: getDocumentsToProcessResponse({ residencePermitPermanent: [{}] }) },
+            { documentType: 'residencePermitTemporary', response: getDocumentsToProcessResponse({ residencePermitTemporary: [{}] }) },
+        ])('should accept the $documentType as the only identity document', async ({ response }) => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+
+            mockEligibleUser()
+            vi.spyOn(documentsServiceClient, 'getDocumentsToProcess').mockResolvedValueOnce(response)
+
+            // Act
+            const result = await privateEntrepreneurServiceClient.getFopClosureServiceInfo({ nfc: true }, clientCallOptions({ session }))
+
+            // Assert
+            expect(result).toEqual<ActionResult>(getExpectedOnboardingScreen())
         })
 
         it.each([
@@ -523,6 +606,22 @@ describe(`Action ${GetServiceInfoAction.name}`, () => {
             ).rejects.toMatchObject({ message: expect.stringContaining(authErrorMessage) })
         })
 
+        it('should check the NFC before the registry and not reach the registry when NFC is required', async () => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+
+            mockEligibleUser()
+            mockHasDiiaId(true)
+            mockNfcAuthMethod(true)
+
+            // Act
+            const result = await privateEntrepreneurServiceClient.getFopClosureServiceInfo({ nfc: false }, clientCallOptions({ session }))
+
+            // Assert
+            expect(result).toEqual<ActionResult>(getExpectedRestrictionScreen(ServiceRestrictions.MissingNfc))
+            expect(edrProvider.searchSubjects).not.toHaveBeenCalled()
+        })
+
         it('should prefer the taxpayer card restriction over the NFC one', async () => {
             // Arrange
             const session = testKit.session.getUserSession()
@@ -559,6 +658,7 @@ describe(`Action ${GetServiceInfoAction.name}`, () => {
 
                 expect(getTableBlock(result)?.chipStatusAtm?.name).toBe(localesFopClosure['home.application.chipStatusAtm.sending'])
                 expect(hasDocumentsSpy).not.toHaveBeenCalled()
+                expect(documentsServiceClient.getDocumentsToProcess).not.toHaveBeenCalled()
                 expect(edrSpy).not.toHaveBeenCalled()
                 expect(diiaIdSpy).not.toHaveBeenCalled()
             } finally {
@@ -604,6 +704,57 @@ describe(`Action ${GetServiceInfoAction.name}`, () => {
                 }
             },
         )
+        it.each([{ status: FopClosureApplicationStatuses.Rejected }, { status: FopClosureApplicationStatuses.Expired }])(
+            'should return the onboarding screen for a new application when the latest application is $status and keep it',
+            async ({ status }) => {
+                // Arrange
+                const session = testKit.session.getUserSession()
+
+                mockEligibleUser()
+
+                const application = await seedApplication(session.user.identifier, { status, ...getSpreadDates(1), applicationFileId })
+
+                try {
+                    // Act
+                    const result = await privateEntrepreneurServiceClient.getFopClosureServiceInfo(
+                        { nfc: true, newApplication: true },
+                        clientCallOptions({ session }),
+                    )
+
+                    // Assert
+                    expect(result).toEqual<ActionResult>(getExpectedOnboardingScreen())
+                    expect((await findApplication(application.applicationId))?.status).toBe(status)
+                } finally {
+                    await cleanup([application.applicationId])
+                }
+            },
+        )
+
+        it.each([
+            { status: FopClosureApplicationStatuses.Draft },
+            { status: FopClosureApplicationStatuses.SignatureAwaiting },
+            { status: FopClosureApplicationStatuses.Sending },
+        ])('should return the $status application card even for a new application', async ({ status }) => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+
+            const userServiceSpy = vi.spyOn(userServiceClient, 'hasDocuments')
+            const application = await seedApplication(session.user.identifier, { status, ...getSpreadDates(1) })
+
+            try {
+                // Act
+                const result = await privateEntrepreneurServiceClient.getFopClosureServiceInfo(
+                    { nfc: true, newApplication: true },
+                    clientCallOptions({ session }),
+                )
+
+                // Assert
+                expect(getTableBlock(result)?.chipStatusAtm?.name).toBe(localesFopClosure[`home.application.chipStatusAtm.${status}`])
+                expect(userServiceSpy).not.toHaveBeenCalled()
+            } finally {
+                await cleanup([application.applicationId])
+            }
+        })
     })
 
     describe('application statuses', () => {
@@ -711,7 +862,7 @@ describe(`Action ${GetServiceInfoAction.name}`, () => {
                 description: undefined,
                 attentionKey: 'home.application.attentionIconMessageMlc.text.accepted' as const,
                 getAttentionParams: (): AttentionParams => ({ days: config.fopClosure.application.statusTimeClosedMs / DurationMs.Day }),
-                bottomGroup: [],
+                bottomGroup: [getExpectedFopDetailsButton()],
                 seedOverrides: { extractFileId },
                 extractFileUrl,
                 presignedFileIds: [applicationFileId, extractFileId],
@@ -1010,7 +1161,7 @@ describe(`Action ${GetServiceInfoAction.name}`, () => {
                 const session = testKit.session.getUserSession()
 
                 const presignedUrlSpy = vi.spyOn(fileClient, 'getPresignedUrlV2').mockResolvedValue({ url: applicationFileUrl })
-                const extractSpy = vi.spyOn(edrProvider, 'getOperationExtract')
+                const extractSpy = vi.spyOn(edrProvider, 'getSubjectAutoStopExtract')
 
                 const application = await seedApplication(session.user.identifier, {
                     status,
@@ -1036,7 +1187,7 @@ describe(`Action ${GetServiceInfoAction.name}`, () => {
                 // Arrange
                 const session = testKit.session.getUserSession()
 
-                const extractSpy = vi.spyOn(edrProvider, 'getOperationExtract').mockResolvedValueOnce(extractContent)
+                const extractSpy = vi.spyOn(edrProvider, 'getSubjectAutoStopExtract').mockResolvedValueOnce(extractContent)
                 const uploadSpy = vi.spyOn(fileClient, 'uploadPrivateFile').mockResolvedValueOnce({ id: extractFileId })
 
                 vi.spyOn(fileClient, 'getPresignedUrlV2')
@@ -1065,7 +1216,7 @@ describe(`Action ${GetServiceInfoAction.name}`, () => {
                 // Arrange
                 const session = testKit.session.getUserSession()
 
-                vi.spyOn(edrProvider, 'getOperationExtract').mockRejectedValueOnce(new Error('Timeout'))
+                vi.spyOn(edrProvider, 'getSubjectAutoStopExtract').mockRejectedValueOnce(new Error('Timeout'))
                 const uploadSpy = vi.spyOn(fileClient, 'uploadPrivateFile')
 
                 const { application, dataId } = await seedAcceptedWithCode(session.user.identifier)
@@ -1087,7 +1238,7 @@ describe(`Action ${GetServiceInfoAction.name}`, () => {
                 // Arrange
                 const session = testKit.session.getUserSession()
 
-                const extractSpy = vi.spyOn(edrProvider, 'getOperationExtract')
+                const extractSpy = vi.spyOn(edrProvider, 'getSubjectAutoStopExtract')
                 const presignedUrlSpy = vi.spyOn(fileClient, 'getPresignedUrlV2')
 
                 const { application, dataId } = await seedAcceptedWithCode(session.user.identifier, applicantData)
@@ -1109,7 +1260,7 @@ describe(`Action ${GetServiceInfoAction.name}`, () => {
                 // Arrange
                 const session = testKit.session.getUserSession()
 
-                vi.spyOn(edrProvider, 'getOperationExtract').mockResolvedValueOnce(extractContent)
+                vi.spyOn(edrProvider, 'getSubjectAutoStopExtract').mockResolvedValueOnce(extractContent)
                 vi.spyOn(fileClient, 'uploadPrivateFile').mockRejectedValueOnce(new Error('File service is unavailable'))
                 const presignedUrlSpy = vi.spyOn(fileClient, 'getPresignedUrlV2')
 
@@ -1135,7 +1286,7 @@ describe(`Action ${GetServiceInfoAction.name}`, () => {
 
                 const { application, dataId } = await seedAcceptedWithCode(session.user.identifier)
 
-                vi.spyOn(edrProvider, 'getOperationExtract').mockImplementationOnce(async () => {
+                vi.spyOn(edrProvider, 'getSubjectAutoStopExtract').mockImplementationOnce(async () => {
                     await dbUtils(app).fopClosureApplication.updateBy('applicationId', [application.applicationId], {
                         extractFileId: attachedExtractFileId,
                     })
@@ -1176,7 +1327,7 @@ describe(`Action ${GetServiceInfoAction.name}`, () => {
 
             const { application, dataId } = await seedAcceptedWithCode(session.user.identifier)
 
-            vi.spyOn(edrProvider, 'getOperationExtract').mockImplementationOnce(async () => {
+            vi.spyOn(edrProvider, 'getSubjectAutoStopExtract').mockImplementationOnce(async () => {
                 await dbUtils(app).fopClosureApplication.updateBy('applicationId', [application.applicationId], {
                     extractFileId: attachedExtractFileId,
                 })

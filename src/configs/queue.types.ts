@@ -26,8 +26,8 @@ export const InternalEvents = {
 export const ExternalEvents = {
     SearchSubjects: 'private-entrepreneur.search-subjects',
     CheckSubjectAutoStop: 'private-entrepreneur.check-subject-auto-stop',
-    RegisterAutoStop: 'private-entrepreneur.register-auto-stop',
-    OperationExtract: 'private-entrepreneur.operation-extract',
+    RegisterSubjectAutoStop: 'private-entrepreneur.register-subject-auto-stop',
+    SubjectAutoStopExtract: 'private-entrepreneur.subject-auto-stop-extract',
 } as const
 
 export const ScheduledTaskEvents = {} as const

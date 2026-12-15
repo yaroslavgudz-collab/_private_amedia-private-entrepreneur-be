@@ -1,6 +1,6 @@
 import { Types } from '@diia-inhouse/db'
 import { FileToHash, SignAlgo } from '@diia-inhouse/diia-signature-service-client'
-import { HashedFile, SignedItem, UserActionHeaders, UserTokenData } from '@diia-inhouse/types'
+import { HashedFile, SignedItem, UserActionHeaders } from '@diia-inhouse/types'
 
 import { FopClosureApplication } from '#models/fopClosureApplication.types.js'
 import { ApplicationData } from '#models/fopClosureApplicationData.types.js'
@@ -8,10 +8,9 @@ import { ApplicationData } from '#models/fopClosureApplicationData.types.js'
 import { FinalScreenCode, NextStep, ProcessCode } from './fopClosure.types.js'
 
 export interface GetSignableHashedFilesParams {
-    user: UserTokenData
+    userIdentifier: string
     applicationId: string
     processId: string
-    nfc?: boolean
     headers: UserActionHeaders
 }
 

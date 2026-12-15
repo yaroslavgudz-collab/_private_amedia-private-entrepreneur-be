@@ -20,34 +20,39 @@ export default class FopClosureNotificationService {
     async notifyAboutApplicationRejected(userIdentifier: string, applicationId: string, rejectionReason?: string): Promise<void> {
         const templateParams = rejectionReason ? { [TemplateStub.Reason]: rejectionReason } : undefined
 
-        await this.notify({ templateCode: MessageTemplateCodes.ApplicationRejected, userIdentifier, applicationId, templateParams })
+        await this.notify({
+            templateCode: MessageTemplateCodes.ApplicationRejected,
+            userIdentifier,
+            resourceId: applicationId,
+            templateParams,
+        })
     }
 
     async notifyAboutApplicationAccepted(userIdentifier: string, applicationId: string): Promise<void> {
-        await this.notify({ templateCode: MessageTemplateCodes.ApplicationAccepted, userIdentifier, applicationId })
+        await this.notify({ templateCode: MessageTemplateCodes.ApplicationAccepted, userIdentifier, resourceId: applicationId })
     }
 
     async notifyAboutApplicationNotSent(userIdentifier: string, applicationId: string): Promise<void> {
-        await this.notify({ templateCode: MessageTemplateCodes.ApplicationNotSent, userIdentifier, applicationId })
+        await this.notify({ templateCode: MessageTemplateCodes.ApplicationNotSent, userIdentifier, resourceId: applicationId })
     }
 
     async notifyAboutApplicationUnconfirmed(userIdentifier: string, applicationId: string): Promise<void> {
-        await this.notify({ templateCode: MessageTemplateCodes.ApplicationUnconfirmed, userIdentifier, applicationId })
+        await this.notify({ templateCode: MessageTemplateCodes.ApplicationUnconfirmed, userIdentifier, resourceId: applicationId })
     }
 
-    async notifyAboutApplicationCancelled(userIdentifier: string, applicationId: string): Promise<void> {
-        await this.notify({ templateCode: MessageTemplateCodes.ApplicationCancelled, userIdentifier, applicationId })
+    async notifyAboutApplicationCancelled(userIdentifier: string): Promise<void> {
+        await this.notify({ templateCode: MessageTemplateCodes.ApplicationCancelled, userIdentifier })
     }
 
     private async notify(params: FopClosureNotifyParams): Promise<void> {
-        const { templateCode, userIdentifier, applicationId, templateParams } = params
+        const { templateCode, userIdentifier, resourceId, templateParams } = params
 
         const payload: CreateNotificationWithPushesParams<MessageTemplateCode> = {
             templateCode,
             userIdentifier,
             templateParams,
             action: this.getHomeAction(),
-            resourceId: applicationId,
+            resourceId,
         }
 
         try {
@@ -56,7 +61,7 @@ export default class FopClosureNotificationService {
                 throwOnPublishTimeout: false,
             })
         } catch (err) {
-            this.logger.error('Failed to push a notification', { err, templateCode, applicationId })
+            this.logger.error('Failed to push a notification', { err, templateCode, resourceId })
         }
     }
 

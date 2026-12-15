@@ -1,11 +1,16 @@
-import { ApplicationStatusChanged } from './fopClosure.types.js'
+import { ProcessCode } from './fopClosure.types.js'
 
 export interface ApplicationConfirmationData {
-    isStatusChanged: false
+    isRefused: false
     fullName: string
     rnokpp: string
     phoneNumber: string
     email: string
 }
 
-export type ApplicationConfirmationResult = ApplicationConfirmationData | ApplicationStatusChanged
+export interface ApplicationConfirmationRefused {
+    isRefused: true
+    processCode: ProcessCode
+}
+
+export type ApplicationConfirmationResult = ApplicationConfirmationData | ApplicationConfirmationRefused

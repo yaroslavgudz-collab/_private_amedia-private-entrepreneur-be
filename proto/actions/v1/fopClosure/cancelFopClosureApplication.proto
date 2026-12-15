@@ -9,3 +9,9 @@ message CancelFopClosureApplicationReq {
   string applicationId = 1;
   optional bool force = 2;
 }
+
+message CancelFopClosureApplicationRes {
+  optional string nextStep = 1;
+  optional string code = 2;
+  optional int32 processCode = 3;
+}

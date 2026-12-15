@@ -47,11 +47,10 @@ export default {
         [QueueConfigType.External]: {
             subscribe: [],
             publish: [
-                /** TODO: чи залишаємо цей метод? */
                 ExternalEvents.SearchSubjects,
                 ExternalEvents.CheckSubjectAutoStop,
-                ExternalEvents.RegisterAutoStop,
-                ExternalEvents.OperationExtract,
+                ExternalEvents.RegisterSubjectAutoStop,
+                ExternalEvents.SubjectAutoStopExtract,
             ],
         },
     },
@@ -67,11 +66,10 @@ export default {
         [QueueConfigType.External]: {
             [ExternalTopics.TaxCabinet]: {
                 events: [
-                    /** TODO: чи залишаємо цей метод? */
                     ExternalEvents.SearchSubjects,
                     ExternalEvents.CheckSubjectAutoStop,
-                    ExternalEvents.RegisterAutoStop,
-                    ExternalEvents.OperationExtract,
+                    ExternalEvents.RegisterSubjectAutoStop,
+                    ExternalEvents.SubjectAutoStopExtract,
                 ],
             },
         },

@@ -12,7 +12,7 @@ import { TemporalClient } from '@diia-inhouse/workflow/client'
 import CancelApplicationAction from '#actions/v1/fopClosure/cancelApplication.js'
 import { ActionResult } from '#actions/v1/fopClosure/cancelApplication.types.js'
 
-import { ProcessCodes } from '#services/fopClosure/fopClosure.types.js'
+import { FinalScreenCodes, NextSteps, ProcessCodes } from '#services/fopClosure/fopClosure.types.js'
 
 import {
     FopClosureApplication,
@@ -22,12 +22,6 @@ import {
 import { ApplicationData } from '#models/fopClosureApplicationData.types.js'
 
 import { dbUtils, findApplication } from '#tests/utils/dbUtils.js'
-import {
-    getExpectedCancellationBlock,
-    getExpectedCancellationBottomGroup,
-    getExpectedFinalTopGroup,
-} from '#tests/utils/designSystem/fopClosure.js'
-import { getExpectedProcessCodeView } from '#tests/utils/designSystem/shared.js'
 import { getApp } from '#tests/utils/getApp.js'
 
 import { PrivateEntrepreneurServicePublicClient } from '#generated/index.js'
@@ -45,14 +39,7 @@ function getApplicationData(session: UserSession): ApplicationData {
     return { lastName: lName, firstName: fName, middleName: mName, rnokpp: itn, phoneNumber, email }
 }
 
-function getExpectedCancelledScreen(): ActionResult {
-    return {
-        topGroup: getExpectedFinalTopGroup(),
-        body: [],
-        centeredBody: [getExpectedCancellationBlock()],
-        bottomGroup: getExpectedCancellationBottomGroup(),
-    }
-}
+const expectedCancelledResult: ActionResult = { nextStep: NextSteps.FinalScreen, code: FinalScreenCodes.FopClosureCancelled }
 
 describe(`Action ${CancelApplicationAction.name}`, () => {
     let app: Awaited<ReturnType<typeof getApp>>
@@ -132,7 +119,7 @@ describe(`Action ${CancelApplicationAction.name}`, () => {
             const result = await cancel(session, draft.applicationId)
 
             // Assert
-            expect(result).toEqual<ActionResult>(getExpectedProcessCodeView(ProcessCodes.CancelApplicationConfirmation))
+            expect(result).toEqual<ActionResult>({ processCode: ProcessCodes.CancelApplicationConfirmation })
             expect((await findApplication(draft.applicationId))?.status).toBe(FopClosureApplicationStatuses.Draft)
             expect(temporalClient.workflow.getHandle).not.toHaveBeenCalled()
         })
@@ -173,7 +160,7 @@ describe(`Action ${CancelApplicationAction.name}`, () => {
                 // Assert
                 const stored = await findApplication(draft.applicationId)
 
-                expect(result).toEqual<ActionResult>(getExpectedCancelledScreen())
+                expect(result).toEqual<ActionResult>(expectedCancelledResult)
                 expect(stored).toMatchObject({ status: FopClosureApplicationStatuses.Cancelled, reasonCode })
                 expect(stored?.applicationFileId).toBeUndefined()
                 expect(stored?.dataId).toBeUndefined()
@@ -198,7 +185,7 @@ describe(`Action ${CancelApplicationAction.name}`, () => {
             const result = await cancel(session, draft.applicationId, true)
 
             // Assert
-            expect(result).toEqual<ActionResult>(getExpectedCancelledScreen())
+            expect(result).toEqual<ActionResult>(expectedCancelledResult)
             expect((await findApplication(draft.applicationId))?.status).toBe(FopClosureApplicationStatuses.Cancelled)
         })
 
@@ -216,7 +203,7 @@ describe(`Action ${CancelApplicationAction.name}`, () => {
             // Assert
             const stored = await findApplication(draft.applicationId)
 
-            expect(result).toEqual<ActionResult>(getExpectedCancelledScreen())
+            expect(result).toEqual<ActionResult>(expectedCancelledResult)
             expect(stored?.status).toBe(FopClosureApplicationStatuses.Cancelled)
             expect(stored?.applicationFileId).toBeUndefined()
             expect(await fopClosureApplicationDataRepository.getSafe(draft.dataId!)).toBeUndefined()
@@ -249,7 +236,7 @@ describe(`Action ${CancelApplicationAction.name}`, () => {
             const result = await cancel(session, application.applicationId, true)
 
             // Assert
-            expect(result).toEqual<ActionResult>(getExpectedProcessCodeView(ProcessCodes.ApplicationStatusChanged))
+            expect(result).toEqual<ActionResult>({ processCode: ProcessCodes.ApplicationStatusChanged })
             expect((await findApplication(application.applicationId))?.status).toBe(FopClosureApplicationStatuses.Cancelled)
             expect(temporalClient.workflow.getHandle).not.toHaveBeenCalled()
         })
@@ -264,7 +251,7 @@ describe(`Action ${CancelApplicationAction.name}`, () => {
             const result = await cancel(session, application.applicationId)
 
             // Assert
-            expect(result).toEqual<ActionResult>(getExpectedProcessCodeView(ProcessCodes.ApplicationStatusChanged))
+            expect(result).toEqual<ActionResult>({ processCode: ProcessCodes.ApplicationStatusChanged })
         })
 
         it.each([
@@ -285,7 +272,7 @@ describe(`Action ${CancelApplicationAction.name}`, () => {
                 const result = await cancel(session, application.applicationId, true)
 
                 // Assert
-                expect(result).toEqual<ActionResult>(getExpectedProcessCodeView(ProcessCodes.ApplicationStatusChanged))
+                expect(result).toEqual<ActionResult>({ processCode: ProcessCodes.ApplicationStatusChanged })
                 expect(await findApplication(application.applicationId)).toMatchObject({
                     status,
                     applicationFileId,
@@ -311,7 +298,7 @@ describe(`Action ${CancelApplicationAction.name}`, () => {
             const result = await cancel(session, draft.applicationId, true)
 
             // Assert
-            expect(result).toEqual<ActionResult>(getExpectedProcessCodeView(ProcessCodes.ApplicationStatusChanged))
+            expect(result).toEqual<ActionResult>({ processCode: ProcessCodes.ApplicationStatusChanged })
             expect(await fopClosureApplicationDataRepository.getSafe(draft.dataId!)).toEqual<ApplicationData>(getApplicationData(session))
             expect(fileClient.deleteStorageFile).not.toHaveBeenCalled()
             expect(temporalClient.workflow.getHandle).not.toHaveBeenCalled()

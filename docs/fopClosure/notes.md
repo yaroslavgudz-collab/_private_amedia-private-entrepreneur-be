@@ -18,25 +18,24 @@
 
 ## TODO — подача в ЄДР: ідемпотентність і помилки шлюзу
 
-**Де:** `src/services/fopClosure/submission.ts` (`submitApplication`, `toRegisterAutoStopRequest`),
-`src/providers/edr/types.ts` (`RegisterAutoStopRequest`).
+**Де:** `src/services/fopClosure/submission.ts` (`submitApplication`, `toRegisterSubjectAutoStopRequest`),
+`src/providers/edr/types.ts` (`RegisterSubjectAutoStopRequest`).
 
-**Суть:** workflow подає заяву через `register-auto-stop` з Фази 7 (24.11.2026). Підпис погоджено з ПМ
+**Суть:** workflow подає заяву через `register-subject-auto-stop` (до 13.12.2026 — `register-auto-stop`) з Фази 7 (24.11.2026). Підпис погоджено з ПМ
 30.11.2026: `sign` — внутрішній підпис «Даних операції», `files[].file` — внутрішній підпис з PDF заяви,
 `documents[].hash` — hash PDF від Дія.Підпису, поля без значення (`dtName`, `docPublisher`,
 `docDateFinal`, `reqReqId`, `docTypeExtension`) — `null`. Відкрите:
 
 - що ЄДР приймає саме такий формат, перевіряємо на тестовому ЄДР;
-- як шлюз віддає 500 / 403 від ЄДР (TODO в `submitApplication`). З 04.12.2026 `errorMessage` не повторюється
-  (ПМ), тож 500 / 403 у вигляді `errorMessage` одразу дадуть `expired` (`sending_failed`).
-  Питання до команди шлюзу відкладено (D2 у `_private_amedia-fop-closure-be/docs/code-docs-refactoring.md`);
+- як шлюз віддає 500 / 403 від ЄДР: закрито 13.12.2026. За Confluence 13.12 ЄДР передає їх у відповіді як `code`
+  разом з `errorMessage`; 403 / 500 / 502 / 503 / 504 повторюємо, інший `errorMessage` → `sending_failed`;
 - ідемпотентність: повтор після технічної помилки йде з новим `clientId`, і як ЄДР відповідає на
   повторну подачу, не описано. Тайм-аут подачі окремий (`FOP_CLOSURE_EDR_SUBMISSION_TIMEOUT`, 30 с,
   30.11.2026), але ЄДР може провести припинення й після нього. ЄДР і ПМ 03.12.2026: якщо перша подача
   пройшла, повторна не пройде; окремої обробки не робимо (`docs/fopClosure/ba-questions.md`). Перевірити на тестовому
   ЄДР (D4 у `_private_amedia-fop-closure-be/docs/code-docs-refactoring.md`). 07.12.2026 ревюер і ПМ: ризик прийнято, автоматичної обробки
   немає, вирішується вручну через адміністратора ЄДР (R2-1 у `_private_amedia-fop-closure-be/docs/docs-refactoring.md`, доки v38);
-- `docNumber` «б/н» — константа `EdrRegisterAutoStopDocumentNumbers` у `src/providers/edr/types.ts` з
+- `docNumber` «б/н» — константа `EdrRegisterSubjectAutoStopDocumentNumbers` у `src/providers/edr/types.ts` з
   `oxlint-disable-next-line @diia-inhouse/locale/no-hardcoded-cyrillic`, як тексти для ЄДРВВ у ветеранів
   (`veteranExtract/result.types.ts`): це значення для зовнішнього реєстру, а не текст для користувача.
 
@@ -51,12 +50,12 @@
 ## WARN — `null` у відповідях ЄДР
 
 **Де:** `src/providers/edr/types.ts` (`EdrRegistrationMessage`, відповіді `check-subject-auto-stop`,
-`register-auto-stop`, `operation-extract`), `src/services/fopClosure/registrationAction.ts`.
+`register-subject-auto-stop`, `subject-auto-stop-extract`), `src/services/fopClosure/registrationAction.ts`.
 
 **Суть:** за «Протоколом Автоприпинення ФОП» (18.11.2026) ЄДР передає атрибут без значення як
 `null`. Валідація (`fastest-validator`) пропускає `null` в optional-полях, а дефолти деструктуризації
 (`errors = []`) на `null` не спрацьовують. Тому в типах ці поля `| null`, `rfId` перевіряємо через
-`typeof`, а масиви — через `?? []`. У Фазі 7 так само для `register-auto-stop`.
+`typeof`, а масиви — через `?? []`. У Фазі 7 так само для `register-subject-auto-stop`.
 
 У прикладі протоколу для 10011 є `"causeBy": "null"`, тобто `null` рядком. Для рядкових полів
 (`id`, `level`, `causeBy`) це нічого не ламає. Якщо ж рядок `"null"` прийде в числове поле або замість
@@ -68,7 +67,8 @@
 **Де:** `src/services/fopClosure/edrDataMapper.ts` (`getOperationDataFile`, `toEdrPhoneNumber`),
 `src/services/fopClosure/signature.ts` (`getFilesToSign`).
 
-**Суть:** другим файлом на підпис іде JSON «Даних операції» (Confluence «Метод реєстрації припинення
+**Суть:** з 13.12.2026 застосунок надсилає телефон як `380XXXXXXXXX` (без «+»), сервер додає «+» перед збереженням.
+Другим файлом на підпис іде JSON «Даних операції» (Confluence «Метод реєстрації припинення
 ФОП в ЄДР») з ПІБ і контактами (`appPhone`, `appEmail`), з `isRequireInternalSign: true`, як і PDF.
 JSON формується на «Підписати» з даних чернетки, тож контакти в ньому ті, що збережені на «Далі».
 Телефон зберігаємо як `+380XXXXXXXXX`, а в JSON перетворюємо на `+38(0XX)-XXX-XX-XX`, як у прикладі

@@ -1,5 +1,5 @@
 import { SignedFileHash } from '@diia-inhouse/diia-signature-service-client'
-import { BadRequestError, ErrorType, NotFoundError } from '@diia-inhouse/errors'
+import { BadRequestError, ErrorType } from '@diia-inhouse/errors'
 import { HashedFile, Logger, SignedItem, UserActionHeaders } from '@diia-inhouse/types'
 
 import AuthService from '#services/auth.js'
@@ -17,10 +17,7 @@ import FopClosureDataService from './data.js'
 import FopClosureDiiaSignatureService from './diiaSignature.js'
 import FopClosureEdrDataMapperService from './edrDataMapper.js'
 import FopClosureFileService from './file.js'
-import { FinalScreenCodes, NextSteps, ProcessCode, ProcessCodes } from './fopClosure.types.js'
-import FopClosureRegistrationActionService from './registrationAction.js'
-import FopClosureRestrictionService from './restriction.js'
-import { ServiceRestrictions, SigningRestriction } from './restriction.types.js'
+import { FinalScreenCodes, NextSteps, ProcessCodes } from './fopClosure.types.js'
 import {
     FileToSign,
     GetSignableHashedFilesParams,
@@ -40,12 +37,6 @@ export default class FopClosureSignatureService {
         FopClosureApplicationStatuses.Cancelled,
     ])
 
-    private readonly restrictionToProcessCodeRecord: Record<SigningRestriction, ProcessCode> = {
-        [ServiceRestrictions.MissingTaxpayerCard]: ProcessCodes.RnokppNotVerified,
-        [ServiceRestrictions.MissingIdentityDocuments]: ProcessCodes.MissingIdentityDocuments,
-        [ServiceRestrictions.MissingNfc]: ProcessCodes.MissingNfc,
-    }
-
     constructor(
         private readonly config: AppConfig,
         private readonly logger: Logger,
@@ -57,14 +48,11 @@ export default class FopClosureSignatureService {
         private readonly fopClosureDiiaSignatureService: FopClosureDiiaSignatureService,
         private readonly fopClosureEdrDataMapperService: FopClosureEdrDataMapperService,
         private readonly fopClosureFileService: FopClosureFileService,
-        private readonly fopClosureRegistrationActionService: FopClosureRegistrationActionService,
-        private readonly fopClosureRestrictionService: FopClosureRestrictionService,
         private readonly fopClosureWorkflowService: FopClosureWorkflowService,
     ) {}
 
     async getSignableHashedFiles(params: GetSignableHashedFilesParams): Promise<SignableHashedFiles> {
-        const { user, applicationId, processId, nfc, headers } = params
-        const { identifier: userIdentifier } = user
+        const { userIdentifier, applicationId, processId, headers } = params
         const { mobileUid } = headers
         const authStep = { processId, mobileUid, userIdentifier, schemaCode: AuthSchemaCodes.DiiaIdSigning }
 
@@ -81,21 +69,6 @@ export default class FopClosureSignatureService {
 
         const { application, dataId, data } = draftCheck
 
-        const restriction = await this.fopClosureRestrictionService.checkSigningRestriction(user, nfc)
-        if (restriction) {
-            return { processCode: this.restrictionToProcessCodeRecord[restriction], hashedFiles: [] }
-        }
-
-        const registrationActionCheck = await this.fopClosureRegistrationActionService.checkRegistrationAction(data.rnokpp)
-        if (!registrationActionCheck.isAllowed) {
-            return { processCode: registrationActionCheck.processCode, hashedFiles: [] }
-        }
-
-        const draft = await this.fopClosureApplicationRepository.setDraftRfId(userIdentifier, applicationId, registrationActionCheck.rfId)
-        if (!draft) {
-            return { processCode: ProcessCodes.ApplicationStatusChanged, hashedFiles: [] }
-        }
-
         const hashedFiles = await this.hashApplicationFiles({ userIdentifier, application, dataId, data, headers })
 
         await this.authService.completeUserAuthStepsV2(authStep)
@@ -106,7 +79,7 @@ export default class FopClosureSignatureService {
     async saveApplicationSignature(params: SaveApplicationSignatureParams): Promise<SaveApplicationSignatureResult> {
         const { userIdentifier, applicationId, signedItems, headers } = params
 
-        const application = await this.getOwnApplication(userIdentifier, applicationId)
+        const application = await this.fopClosureDataService.getOwnApplication(userIdentifier, applicationId)
         if (application.status !== FopClosureApplicationStatuses.SignatureAwaiting) {
             return await this.handleRepeatedSaving(application)
         }
@@ -129,7 +102,7 @@ export default class FopClosureSignatureService {
             applicationFileId,
         )
         if (!submittedApplication) {
-            const currentApplication = await this.getOwnApplication(userIdentifier, applicationId)
+            const currentApplication = await this.fopClosureDataService.getOwnApplication(userIdentifier, applicationId)
             if (currentApplication.status === FopClosureApplicationStatuses.SignatureAwaiting) {
                 return { processCode: ProcessCodes.ApplicationStatusChanged }
             }
@@ -156,15 +129,6 @@ export default class FopClosureSignatureService {
         }
 
         return this.toFinalScreen()
-    }
-
-    private async getOwnApplication(userIdentifier: string, applicationId: string): Promise<FopClosureApplication> {
-        const application = await this.fopClosureApplicationRepository.findOwnByApplicationId(userIdentifier, applicationId)
-        if (!application) {
-            throw new NotFoundError('Application not found', undefined, ErrorType.Operated)
-        }
-
-        return application
     }
 
     private async hashApplicationFiles(params: HashApplicationFilesParams): Promise<HashedFile[]> {

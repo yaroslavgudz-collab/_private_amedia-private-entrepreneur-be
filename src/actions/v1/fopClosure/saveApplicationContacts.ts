@@ -15,7 +15,7 @@ export default class SaveApplicationContactsAction implements GrpcAppAction<Cont
 
     readonly validationRules: ValidationSchema<Context['params']> = {
         applicationId: { type: 'string', empty: false },
-        phoneNumber: { type: 'phoneNumber' },
+        phone: { type: 'phoneNumber' },
         email: { type: 'email' },
     }
 

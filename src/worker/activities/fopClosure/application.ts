@@ -3,9 +3,11 @@ import { DateTime } from 'luxon'
 import { Types } from '@diia-inhouse/db'
 import { NotFoundError } from '@diia-inhouse/errors'
 import { Logger } from '@diia-inhouse/types'
+import { activityInfo } from '@diia-inhouse/workflow/activity'
 import { ApplicationFailure } from '@diia-inhouse/workflow/client'
 
 import FopClosureCancellationService from '#services/fopClosure/cancellation.js'
+import FopClosureClosingService from '#services/fopClosure/closing.js'
 import FopClosureDataService from '#services/fopClosure/data.js'
 import FopClosureExtractService from '#services/fopClosure/extract.js'
 import FopClosureFileService from '#services/fopClosure/file.js'
@@ -14,9 +16,9 @@ import FopClosureSubmissionService from '#services/fopClosure/submission.js'
 import FopClosureWorkflowService from '#services/fopClosure/workflow.js'
 
 import {
-    FopClosureApplication,
     FopClosureApplicationClosableStatus,
     FopClosureApplicationClosableStatuses,
+    FopClosureApplicationExpiredReasonCode,
     FopClosureApplicationReasonCodes,
     FopClosureApplicationStatus,
     FopClosureApplicationStatuses,
@@ -29,6 +31,7 @@ import FopClosureApplicationDataRepository from '#repositories/fopClosureApplica
 
 import {
     AcceptApplicationArgs,
+    ActivityFailureType,
     ActivityFailureTypes,
     ApplicationIdArgs,
     ApplicationSubmissionData,
@@ -41,12 +44,18 @@ import {
 export class FopClosureApplicationActivities {
     private readonly closableStatuses: ReadonlySet<FopClosureApplicationStatus> = new Set(FopClosureApplicationClosableStatuses)
 
+    private readonly submissionFailureTypes: Record<FopClosureApplicationExpiredReasonCode, ActivityFailureType> = {
+        [FopClosureApplicationReasonCodes.SendingFailed]: ActivityFailureTypes.SubmissionFailed,
+        [FopClosureApplicationReasonCodes.SendingUnconfirmed]: ActivityFailureTypes.SubmissionUnconfirmed,
+    }
+
     constructor(
         private readonly config: AppConfig,
         private readonly logger: Logger,
         private readonly fopClosureApplicationRepository: FopClosureApplicationRepository,
         private readonly fopClosureApplicationDataRepository: FopClosureApplicationDataRepository,
         private readonly fopClosureCancellationService: FopClosureCancellationService,
+        private readonly fopClosureClosingService: FopClosureClosingService,
         private readonly fopClosureDataService: FopClosureDataService,
         private readonly fopClosureExtractService: FopClosureExtractService,
         private readonly fopClosureFileService: FopClosureFileService,
@@ -72,12 +81,16 @@ export class FopClosureApplicationActivities {
         const { applicationId } = args
         const { dataId, data, params } = await this.getApplicationSubmissionData(applicationId)
 
-        const response = await this.fopClosureSubmissionService.submitApplication(params)
+        const isRepeatAttempt = activityInfo().attempt > 1
+
+        const response = await this.fopClosureSubmissionService.submitApplication(params, isRepeatAttempt)
         if (!response.isAccepted) {
-            if (response.isRequestInvalid) {
+            if (!response.isRejected) {
+                const { reasonCode, failureReason } = response
+
                 throw ApplicationFailure.nonRetryable(
-                    `EDR did not take the request: ${response.errorMessage}`,
-                    ActivityFailureTypes.InvalidRegistryRequest,
+                    `EDR did not register the application: ${failureReason}`,
+                    this.submissionFailureTypes[reasonCode],
                 )
             }
 
@@ -213,22 +226,7 @@ export class FopClosureApplicationActivities {
             return
         }
 
-        const closedApplication = await this.fopClosureApplicationRepository.markAsClosed(applicationId, application.status)
-        if (!closedApplication) {
-            return
-        }
-
-        const { applicationFileId, extractFileId } = closedApplication
-
-        if (applicationFileId) {
-            await this.fopClosureFileService.deleteFileSafe(applicationFileId)
-        }
-
-        if (extractFileId) {
-            await this.fopClosureFileService.deleteFileSafe(extractFileId)
-        }
-
-        await this.removeDataSafe(closedApplication)
+        await this.fopClosureClosingService.closeApplication(applicationId, application.status)
     }
 
     private async signalApplicationSignedSafe(applicationId: string): Promise<void> {
@@ -287,12 +285,6 @@ export class FopClosureApplicationActivities {
         }
 
         return { applicationHashedFile, applicationSignedItem, operationSignedItem }
-    }
-
-    private async removeDataSafe({ dataId }: FopClosureApplication): Promise<void> {
-        if (dataId) {
-            await this.fopClosureDataService.removeDataSafe(dataId)
-        }
     }
 
     private isClosableStatus(status: FopClosureApplicationStatus): status is FopClosureApplicationClosableStatus {

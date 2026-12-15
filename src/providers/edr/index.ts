@@ -9,18 +9,18 @@ import {
     CheckSubjectAutoStopRequest,
     CheckSubjectAutoStopResponse,
     EdrServiceProvider,
-    OperationExtractRequest,
-    OperationExtractResponse,
-    RegisterAutoStopRequest,
-    RegisterAutoStopResponse,
+    SubjectAutoStopExtractRequest,
+    SubjectAutoStopExtractResponse,
+    RegisterSubjectAutoStopRequest,
+    RegisterSubjectAutoStopResponse,
     SearchSubjectsRequest,
     SearchSubjectsResponse,
     SearchSubjectsResult,
 } from './types.js'
 import {
     checkSubjectAutoStopResponseValidationSchema,
-    operationExtractResponseValidationSchema,
-    registerAutoStopResponseValidationSchema,
+    subjectAutoStopExtractResponseValidationSchema,
+    registerSubjectAutoStopResponseValidationSchema,
     searchSubjectsResponseValidationSchema,
 } from './validation.js'
 
@@ -45,7 +45,7 @@ export default class EdrProvider implements EdrServiceProvider {
         }
 
         if (errors) {
-            this.logger.error('EDR returned an error', { event, registryCode: errors.code, innerCode: errors.inner_code })
+            this.logger.error('EDR failed to search the subject', { event, registryCode: errors.code, innerCode: errors.inner_code })
 
             throw new ExternalCommunicatorError(errors.message ?? 'EDR error', errors.code, { event, innerCode: errors.inner_code })
         }
@@ -63,23 +63,31 @@ export default class EdrProvider implements EdrServiceProvider {
         })
     }
 
-    async registerAutoStop(request: RegisterAutoStopRequest): Promise<RegisterAutoStopResponse> {
-        const event = ExternalEvents.RegisterAutoStop
+    async registerSubjectAutoStop(request: RegisterSubjectAutoStopRequest): Promise<RegisterSubjectAutoStopResponse> {
+        const event = ExternalEvents.RegisterSubjectAutoStop
 
-        return await this.external.receiveDirect<RegisterAutoStopResponse>(event, request, {
+        return await this.external.receiveDirect<RegisterSubjectAutoStopResponse>(event, request, {
             timeout: this.config.providers.edr.submissionTimeoutMs,
-            validationRules: registerAutoStopResponseValidationSchema,
+            validationRules: registerSubjectAutoStopResponseValidationSchema,
         })
     }
 
-    async getOperationExtract(code: number, timeoutMs: number): Promise<string | undefined> {
-        const event = ExternalEvents.OperationExtract
-        const request: OperationExtractRequest = { code }
+    async getSubjectAutoStopExtract(code: number, timeoutMs: number): Promise<string | undefined> {
+        const event = ExternalEvents.SubjectAutoStopExtract
+        const request: SubjectAutoStopExtractRequest = { code }
 
-        const { file } = await this.external.receiveDirect<OperationExtractResponse>(event, request, {
+        const {
+            file,
+            code: registryCode,
+            errorMessage,
+        } = await this.external.receiveDirect<SubjectAutoStopExtractResponse>(event, request, {
             timeout: timeoutMs,
-            validationRules: operationExtractResponseValidationSchema,
+            validationRules: subjectAutoStopExtractResponseValidationSchema,
         })
+
+        if (registryCode || errorMessage) {
+            this.logger.error('EDR did not return the FOP closure extract', { event, responseCode: registryCode, errorMessage })
+        }
 
         return file ?? undefined
     }

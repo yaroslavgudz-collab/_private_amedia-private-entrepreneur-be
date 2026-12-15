@@ -41,6 +41,7 @@
         "@diia-inhouse/diia-metrics": "7.1.200",
         "@diia-inhouse/diia-queue": "14.4.8",
         "@diia-inhouse/diia-signature-service-client": "1.40.0",
+        "@diia-inhouse/documents-service-client": "2.39.0",
         "@diia-inhouse/env": "3.3.122",
         "@diia-inhouse/errors": "2.3.52",
         "@diia-inhouse/file-service-client": "2.6.0",

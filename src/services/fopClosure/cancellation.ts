@@ -1,4 +1,3 @@
-import { ErrorType, NotFoundError } from '@diia-inhouse/errors'
 import { Logger } from '@diia-inhouse/types'
 
 import {
@@ -11,9 +10,10 @@ import {
 
 import FopClosureApplicationRepository from '#repositories/fopClosureApplication.js'
 
+import { CancelApplicationResult } from './cancellation.types.js'
 import FopClosureDataService from './data.js'
 import FopClosureFileService from './file.js'
-import { ProcessCode, ProcessCodes } from './fopClosure.types.js'
+import { FinalScreenCodes, NextSteps, ProcessCodes } from './fopClosure.types.js'
 import FopClosureNotificationService from './notification.js'
 import FopClosureWorkflowService from './workflow.js'
 
@@ -29,20 +29,15 @@ export default class FopClosureCancellationService {
         private readonly fopClosureWorkflowService: FopClosureWorkflowService,
     ) {}
 
-    async cancelApplication(userIdentifier: string, applicationId: string, force = false): Promise<ProcessCode | undefined> {
-        const application = await this.fopClosureApplicationRepository.findOwnByApplicationId(userIdentifier, applicationId)
+    async cancelApplication(userIdentifier: string, applicationId: string, force = false): Promise<CancelApplicationResult> {
+        const { status } = await this.fopClosureDataService.getOwnApplication(userIdentifier, applicationId)
 
-        if (!application) {
-            throw new NotFoundError('Application not found', undefined, ErrorType.Operated)
-        }
-
-        const { status } = application
         if (!this.isDraftStatus(status)) {
-            return ProcessCodes.ApplicationStatusChanged
+            return { processCode: ProcessCodes.ApplicationStatusChanged }
         }
 
         if (!force) {
-            return ProcessCodes.CancelApplicationConfirmation
+            return { processCode: ProcessCodes.CancelApplicationConfirmation }
         }
 
         const cancelledApplication = await this.fopClosureApplicationRepository.markAsCancelledByApplicant(
@@ -52,12 +47,14 @@ export default class FopClosureCancellationService {
         )
 
         if (!cancelledApplication) {
-            return ProcessCodes.ApplicationStatusChanged
+            return { processCode: ProcessCodes.ApplicationStatusChanged }
         }
 
         this.logger.info('Draft application cancelled', { applicationId })
 
         await this.removeCancelledDraftData(cancelledApplication)
+
+        return { nextStep: NextSteps.FinalScreen, code: FinalScreenCodes.FopClosureCancelled }
     }
 
     async cancelOutdatedDraft(applicationId: string): Promise<void> {
@@ -67,7 +64,7 @@ export default class FopClosureCancellationService {
         }
 
         await this.removeCancelledDraftData(cancelledApplication)
-        await this.fopClosureNotificationService.notifyAboutApplicationCancelled(cancelledApplication.userIdentifier, applicationId)
+        await this.fopClosureNotificationService.notifyAboutApplicationCancelled(cancelledApplication.userIdentifier)
     }
 
     async cancelExpiredDraft(applicationId: string): Promise<boolean> {
@@ -80,7 +77,7 @@ export default class FopClosureCancellationService {
         }
 
         await this.removeDraftData(cancelledApplication)
-        await this.fopClosureNotificationService.notifyAboutApplicationCancelled(cancelledApplication.userIdentifier, applicationId)
+        await this.fopClosureNotificationService.notifyAboutApplicationCancelled(cancelledApplication.userIdentifier)
 
         return true
     }

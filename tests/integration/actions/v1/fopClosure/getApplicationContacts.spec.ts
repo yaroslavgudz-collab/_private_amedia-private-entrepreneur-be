@@ -87,21 +87,18 @@ describe(`Action ${GetApplicationContactsAction.name}`, () => {
         await privateEntrepreneurServiceClient.getFopClosureApplicationContacts({ applicationId }, clientCallOptions({ session }))
 
     describe('contacts', () => {
-        it.each([FopClosureApplicationStatuses.Draft, FopClosureApplicationStatuses.SignatureAwaiting])(
-            'should render the contacts screen of the %s application with the phone and email from the application data',
-            async (status) => {
-                // Arrange
-                const session = testKit.session.getUserSession()
+        it('should render the contacts screen of the draft with the phone and email from the application data', async () => {
+            // Arrange
+            const session = testKit.session.getUserSession()
 
-                const draft = await seedDraft(session.user.identifier, getApplicationData(session), { status })
+            const draft = await seedDraft(session.user.identifier, getApplicationData(session))
 
-                // Act
-                const result = await getApplicationContacts(session, draft.applicationId)
+            // Act
+            const result = await getApplicationContacts(session, draft.applicationId)
 
-                // Assert
-                expect(result).toEqual<ActionResult>(getExpectedContactsScreen(draft.applicationId, localPhoneNumber, email))
-            },
-        )
+            // Assert
+            expect(result).toEqual<ActionResult>(getExpectedContactsScreen(draft.applicationId, localPhoneNumber, email))
+        })
 
         it('should leave the inputs empty when the application has no contacts', async () => {
             // Arrange
@@ -131,20 +128,21 @@ describe(`Action ${GetApplicationContactsAction.name}`, () => {
             })
         })
 
-        it(`should return ${ProcessCodes.ApplicationStatusChanged} processCode once the application is no longer a draft`, async () => {
-            // Arrange
-            const session = testKit.session.getUserSession()
+        it.each([FopClosureApplicationStatuses.SignatureAwaiting, FopClosureApplicationStatuses.Sending])(
+            `should return ${ProcessCodes.ApplicationStatusChanged} processCode once the application is %s: contacts can no longer be changed`,
+            async (status) => {
+                // Arrange
+                const session = testKit.session.getUserSession()
 
-            const application = await seedDraft(session.user.identifier, getApplicationData(session), {
-                status: FopClosureApplicationStatuses.Sending,
-            })
+                const application = await seedDraft(session.user.identifier, getApplicationData(session), { status })
 
-            // Act
-            const result = await getApplicationContacts(session, application.applicationId)
+                // Act
+                const result = await getApplicationContacts(session, application.applicationId)
 
-            // Assert
-            expect(result).toEqual<ActionResult>(getExpectedProcessCodeView(ProcessCodes.ApplicationStatusChanged))
-        })
+                // Assert
+                expect(result).toEqual<ActionResult>(getExpectedProcessCodeView(ProcessCodes.ApplicationStatusChanged))
+            },
+        )
 
         it('should reject a draft without the application data', async () => {
             // Arrange

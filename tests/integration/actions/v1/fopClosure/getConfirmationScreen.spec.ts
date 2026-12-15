@@ -1,18 +1,24 @@
 import { clientCallOptions } from '@diia-inhouse/diia-app'
 
 import { Types } from '@diia-inhouse/db'
+import { DocumentsServiceClient } from '@diia-inhouse/documents-service-client'
 import { SupergenClient } from '@diia-inhouse/super-gen-client'
 import TestKit from '@diia-inhouse/test'
-import { UserSession } from '@diia-inhouse/types'
+import { HttpStatusCode, UserSession } from '@diia-inhouse/types'
+import { UserServiceClient } from '@diia-inhouse/user-service-client'
 
 import GetConfirmationScreenAction from '#actions/v1/fopClosure/getConfirmationScreen.js'
 import { ActionResult } from '#actions/v1/fopClosure/getConfirmationScreen.types.js'
 
 import { ProcessCodes } from '#services/fopClosure/fopClosure.types.js'
 
+import EdrProvider from '#providers/edr/index.js'
+import { EdrCheckSubjectAutoStopErrorCodes } from '#providers/edr/types.js'
+
 import { FopClosureApplication, FopClosureApplicationStatuses } from '#models/fopClosureApplication.types.js'
 import { ApplicationData } from '#models/fopClosureApplicationData.types.js'
 
+import { getDocumentsToProcessResponse } from '#tests/mocks/documents.js'
 import { dbUtils, findApplication } from '#tests/utils/dbUtils.js'
 import {
     getExpectedClosedTopGroup,
@@ -52,6 +58,9 @@ describe(`Action ${GetConfirmationScreenAction.name}`, () => {
     let privateEntrepreneurServiceClient: PrivateEntrepreneurServicePublicClient
     let fopClosureApplicationDataRepository: FopClosureApplicationDataRepository
     let supergenClient: SupergenClient
+    let userServiceClient: UserServiceClient
+    let documentsServiceClient: DocumentsServiceClient
+    let edrProvider: EdrProvider
     let testKit: TestKit
     let cleanupIds: string[] = []
     let cleanupDataIds: Types.ObjectId[] = []
@@ -64,11 +73,19 @@ describe(`Action ${GetConfirmationScreenAction.name}`, () => {
             'fopClosureApplicationDataRepository',
         )
         supergenClient = app.container.resolve<SupergenClient>('supergenClient')
+        userServiceClient = app.container.resolve<UserServiceClient>('userServiceClient')
+        documentsServiceClient = app.container.resolve<DocumentsServiceClient>('documentsServiceClient')
+        edrProvider = app.container.resolve<EdrProvider>('edrProvider')
     })
 
     beforeEach(() => {
         cleanupIds = []
         cleanupDataIds = []
+        vi.spyOn(userServiceClient, 'hasDocuments').mockResolvedValue({ hasDocuments: true, missingDocuments: [] })
+        vi.spyOn(documentsServiceClient, 'getDocumentsToProcess').mockResolvedValue(
+            getDocumentsToProcessResponse({ internalPassport: [{}] }),
+        )
+        vi.spyOn(edrProvider, 'checkSubjectAutoStop').mockResolvedValue({ rfId: 1234567, errors: [] })
     })
 
     afterEach(async () => {
@@ -161,6 +178,171 @@ describe(`Action ${GetConfirmationScreenAction.name}`, () => {
         })
     })
 
+    describe('checks before the screen', () => {
+        it('should check the documents and the registration action by the stored rnokpp', async () => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+
+            const draft = await seedDraft(session.user.identifier, storedApplicationData)
+
+            // Act
+            await getConfirmationScreen(session, draft.applicationId)
+
+            // Assert
+            expect(userServiceClient.hasDocuments).toHaveBeenCalledOnce()
+            expect(documentsServiceClient.getDocumentsToProcess).toHaveBeenCalledOnce()
+            expect(edrProvider.checkSubjectAutoStop).toHaveBeenCalledExactlyOnceWith(storedApplicationData.rnokpp)
+        })
+
+        it('should update the rfId of the application with the one from the registry', async () => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+
+            const draft = await seedDraft(session.user.identifier, getApplicationData(session), { rfId: 1111111 })
+
+            vi.spyOn(edrProvider, 'checkSubjectAutoStop').mockResolvedValueOnce({ rfId: 2222222, errors: [] })
+
+            // Act
+            await getConfirmationScreen(session, draft.applicationId)
+
+            // Assert
+            expect(await findApplication(draft.applicationId)).toMatchObject({
+                status: FopClosureApplicationStatuses.SignatureAwaiting,
+                rfId: 2222222,
+            })
+        })
+
+        it(`should return ${ProcessCodes.RnokppNotVerified} processCode without reaching the registry when user has no verified taxpayer card`, async () => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+
+            const draft = await seedDraft(session.user.identifier, getApplicationData(session))
+
+            vi.spyOn(userServiceClient, 'hasDocuments').mockResolvedValueOnce({ hasDocuments: false, missingDocuments: [] })
+
+            // Act
+            const result = await getConfirmationScreen(session, draft.applicationId)
+
+            // Assert
+            expect(result).toEqual<ActionResult>(getExpectedProcessCodeView(ProcessCodes.RnokppNotVerified))
+            expect(edrProvider.checkSubjectAutoStop).not.toHaveBeenCalled()
+        })
+
+        it(`should return ${ProcessCodes.MissingIdentityDocuments} processCode without reaching the registry when user has no identity document`, async () => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+
+            const draft = await seedDraft(session.user.identifier, getApplicationData(session))
+
+            vi.spyOn(documentsServiceClient, 'getDocumentsToProcess').mockResolvedValueOnce(
+                getDocumentsToProcessResponse({ internalPassport: [] }),
+            )
+
+            // Act
+            const result = await getConfirmationScreen(session, draft.applicationId)
+
+            // Assert
+            expect(result).toEqual<ActionResult>(getExpectedProcessCodeView(ProcessCodes.MissingIdentityDocuments))
+            expect(edrProvider.checkSubjectAutoStop).not.toHaveBeenCalled()
+        })
+
+        it(`should return ${ProcessCodes.DemographicRegistryUnavailable} processCode without reaching the registry when the identity documents registry is unavailable`, async () => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+
+            const draft = await seedDraft(session.user.identifier, getApplicationData(session))
+
+            vi.spyOn(documentsServiceClient, 'getDocumentsToProcess').mockResolvedValueOnce(
+                getDocumentsToProcessResponse({ internalPassport: [] }, HttpStatusCode.INTERNAL_SERVER_ERROR),
+            )
+
+            // Act
+            const result = await getConfirmationScreen(session, draft.applicationId)
+
+            // Assert
+            expect(result).toEqual<ActionResult>(getExpectedProcessCodeView(ProcessCodes.DemographicRegistryUnavailable))
+            expect(edrProvider.checkSubjectAutoStop).not.toHaveBeenCalled()
+        })
+
+        it(`should return ${ProcessCodes.EdrRegistryUnavailable} processCode when the registry is unavailable`, async () => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+
+            const draft = await seedDraft(session.user.identifier, getApplicationData(session))
+
+            vi.spyOn(edrProvider, 'checkSubjectAutoStop').mockRejectedValueOnce(new Error('EDR is unavailable'))
+
+            // Act
+            const result = await getConfirmationScreen(session, draft.applicationId)
+
+            // Assert
+            expect(result).toEqual<ActionResult>(getExpectedProcessCodeView(ProcessCodes.EdrRegistryUnavailable))
+        })
+
+        it(`should return ${ProcessCodes.EdrRegistryUnavailable} processCode and keep the rfId when the registry returns neither rfId nor errors`, async () => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+
+            const draft = await seedDraft(session.user.identifier, getApplicationData(session), { rfId: 1111111 })
+
+            vi.spyOn(edrProvider, 'checkSubjectAutoStop').mockResolvedValueOnce({ rfId: null, errors: [] })
+
+            // Act
+            const result = await getConfirmationScreen(session, draft.applicationId)
+
+            // Assert
+            expect(result).toEqual<ActionResult>(getExpectedProcessCodeView(ProcessCodes.EdrRegistryUnavailable))
+            expect(await findApplication(draft.applicationId)).toMatchObject({
+                status: FopClosureApplicationStatuses.SignatureAwaiting,
+                rfId: 1111111,
+            })
+        })
+
+        it(`should return ${ProcessCodes.EdrRegistrationActionsBanned} processCode when the registry refuses the registration action`, async () => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+
+            const draft = await seedDraft(session.user.identifier, getApplicationData(session), { rfId: 1111111 })
+
+            vi.spyOn(edrProvider, 'checkSubjectAutoStop').mockResolvedValueOnce({
+                errors: [{ code: EdrCheckSubjectAutoStopErrorCodes.RegistrationActionsBanned, reason: 'EDR refusal' }],
+            })
+
+            // Act
+            const result = await getConfirmationScreen(session, draft.applicationId)
+
+            // Assert
+            expect(result).toEqual<ActionResult>(getExpectedProcessCodeView(ProcessCodes.EdrRegistrationActionsBanned))
+            expect(await findApplication(draft.applicationId)).toMatchObject({
+                status: FopClosureApplicationStatuses.SignatureAwaiting,
+                rfId: 1111111,
+            })
+        })
+
+        it(`should return ${ProcessCodes.ApplicationStatusChanged} processCode when the application is cancelled during the registry check`, async () => {
+            // Arrange
+            const session = testKit.session.getUserSession()
+
+            const draft = await seedDraft(session.user.identifier, getApplicationData(session), { rfId: 1111111 })
+            const { applicationId } = draft
+
+            vi.spyOn(edrProvider, 'checkSubjectAutoStop').mockImplementationOnce(async () => {
+                await dbUtils(app).fopClosureApplication.updateBy('applicationId', [applicationId], {
+                    status: FopClosureApplicationStatuses.Cancelled,
+                })
+
+                return { rfId: 2222222, errors: [] }
+            })
+
+            // Act
+            const result = await getConfirmationScreen(session, applicationId)
+
+            // Assert
+            expect(result).toEqual<ActionResult>(getExpectedProcessCodeView(ProcessCodes.ApplicationStatusChanged))
+            expect((await findApplication(applicationId))?.rfId).toBe(1111111)
+        })
+    })
+
     describe('access', () => {
         it('should not return a draft that belongs to another user', async () => {
             // Arrange
@@ -198,6 +380,9 @@ describe(`Action ${GetConfirmationScreenAction.name}`, () => {
 
             // Assert
             expect(result).toEqual<ActionResult>(getExpectedProcessCodeView(ProcessCodes.ApplicationStatusChanged))
+            expect(userServiceClient.hasDocuments).not.toHaveBeenCalled()
+            expect(documentsServiceClient.getDocumentsToProcess).not.toHaveBeenCalled()
+            expect(edrProvider.checkSubjectAutoStop).not.toHaveBeenCalled()
         })
 
         it(`should return ${ProcessCodes.ApplicationStatusChanged} processCode for a draft without confirmed contacts`, async () => {

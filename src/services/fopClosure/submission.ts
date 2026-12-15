@@ -1,33 +1,87 @@
 import { InternalServerError } from '@diia-inhouse/errors'
+import { HttpStatusCode } from '@diia-inhouse/types'
 import type { Utils } from '@diia-inhouse/utils'
 
 import EdrProvider from '#providers/edr/index.js'
-import { EdrRegisterAutoStopDocumentNumbers, EdrRegisterAutoStopDocumentTypes, RegisterAutoStopRequest } from '#providers/edr/types.js'
+import {
+    EdrRegisterSubjectAutoStopDocumentNumbers,
+    EdrRegisterSubjectAutoStopDocumentTypes,
+    EdrRegisterSubjectAutoStopErrorCodes,
+    EdrRegistrationMessage,
+    RegisterSubjectAutoStopRequest,
+} from '#providers/edr/types.js'
 
-import { EdrSubmissionResult, SubmitApplicationParams } from './submission.types.js'
+import { FopClosureApplicationExpiredReasonCode, FopClosureApplicationReasonCodes } from '#models/fopClosureApplication.types.js'
+
+import FopClosureEdrErrorService from './edrError.js'
+import { EdrSubmissionNotRegistered, EdrSubmissionResult, SubmitApplicationParams } from './submission.types.js'
 
 export default class FopClosureSubmissionService {
+    private readonly unavailableRegistryCodes: ReadonlySet<number> = new Set([
+        HttpStatusCode.FORBIDDEN,
+        HttpStatusCode.INTERNAL_SERVER_ERROR,
+        HttpStatusCode.BAD_GATEWAY,
+        HttpStatusCode.SERVICE_UNAVAILABLE,
+        HttpStatusCode.GATEWAY_TIMEOUT,
+    ])
+
+    private readonly firstAttemptRejectionErrorCodes: ReadonlySet<number> = new Set([
+        EdrRegisterSubjectAutoStopErrorCodes.UnfinishedRegistrationActions,
+        EdrRegisterSubjectAutoStopErrorCodes.UnfinishedCaseTransfer,
+        EdrRegisterSubjectAutoStopErrorCodes.RegistrationActionsBanned,
+        EdrRegisterSubjectAutoStopErrorCodes.OperationForbidden,
+    ])
+
+    private readonly repeatAttemptRejectionErrorCodes: ReadonlySet<number> = new Set([
+        EdrRegisterSubjectAutoStopErrorCodes.UnfinishedCaseTransfer,
+        EdrRegisterSubjectAutoStopErrorCodes.RegistrationActionsBanned,
+    ])
+
+    private readonly failureErrorCodes: readonly number[] = [
+        EdrRegisterSubjectAutoStopErrorCodes.SubjectNotFound,
+        EdrRegisterSubjectAutoStopErrorCodes.SeveralSubjectsFound,
+        EdrRegisterSubjectAutoStopErrorCodes.InvalidInputFormat,
+        EdrRegisterSubjectAutoStopErrorCodes.RequiredFieldMissing,
+        EdrRegisterSubjectAutoStopErrorCodes.RedundantObject,
+        EdrRegisterSubjectAutoStopErrorCodes.ApplicantObjectMissing,
+        EdrRegisterSubjectAutoStopErrorCodes.DocumentsObjectMissing,
+        EdrRegisterSubjectAutoStopErrorCodes.InvalidSendDocumentsTable,
+        EdrRegisterSubjectAutoStopErrorCodes.InvalidApplicantType,
+        EdrRegisterSubjectAutoStopErrorCodes.SignerFullNameMissing,
+        EdrRegisterSubjectAutoStopErrorCodes.ApplicantFullNameMismatch,
+        EdrRegisterSubjectAutoStopErrorCodes.SignerRnokppMissing,
+        EdrRegisterSubjectAutoStopErrorCodes.RnokppMismatch,
+        EdrRegisterSubjectAutoStopErrorCodes.FopFullNameMismatch,
+    ]
+
+    private readonly firstAttemptFailureErrorCodes: ReadonlySet<number> = new Set([
+        ...this.failureErrorCodes,
+        EdrRegisterSubjectAutoStopErrorCodes.SubjectNotRegistered,
+    ])
+
+    private readonly repeatAttemptFailureErrorCodes: ReadonlySet<number> = new Set(this.failureErrorCodes)
+
     constructor(
         private readonly utils: Utils,
         private readonly edrProvider: EdrProvider,
+        private readonly fopClosureEdrErrorService: FopClosureEdrErrorService,
     ) {}
 
-    /**
-     * TODO: чекаємо відповіді команди шлюзу: як aGateway передає 500 / 403 від ЄДР (docs/fopClosure/notes.md). Якщо як `errorMessage`, заява
-     * одразу стане `expired` (`sending_failed`) без повторів, хоча 500 — тимчасова недоступність ЄДР, і подачу варто повторити.
-     * Тут зміниться: 500 / 403 треба кидати як помилку, щоб workflow повторив подачу.
-     */
-    async submitApplication(params: SubmitApplicationParams): Promise<EdrSubmissionResult> {
-        const response = await this.edrProvider.registerAutoStop(this.toRegisterAutoStopRequest(params))
+    async submitApplication(params: SubmitApplicationParams, isRepeatAttempt: boolean): Promise<EdrSubmissionResult> {
+        const request = this.toRegisterSubjectAutoStopRequest(params)
+        const { OpId, Code, errors, code, errorMessage } = await this.edrProvider.registerSubjectAutoStop(request)
 
-        const lastError = response.errors?.at(-1)
-        if (lastError) {
-            return { isAccepted: false, isRequestInvalid: false, rejectionReason: lastError.reason }
+        const primaryError = this.fopClosureEdrErrorService.getPrimaryError(errors ?? [])
+        if (primaryError) {
+            return isRepeatAttempt ? this.getRepeatAttemptErrorResult(primaryError) : this.getFirstAttemptErrorResult(primaryError)
         }
 
-        const { OpId, Code, errorMessage } = response
+        if (code && this.unavailableRegistryCodes.has(code)) {
+            throw new InternalServerError(`EDR is unavailable: ${code}`)
+        }
+
         if (errorMessage) {
-            return { isAccepted: false, isRequestInvalid: true, errorMessage }
+            return this.getNotRegisteredResult(FopClosureApplicationReasonCodes.SendingFailed, errorMessage)
         }
 
         if (typeof OpId !== 'number') {
@@ -37,7 +91,35 @@ export default class FopClosureSubmissionService {
         return { isAccepted: true, opId: OpId, code: Code ?? undefined }
     }
 
-    private toRegisterAutoStopRequest(params: SubmitApplicationParams): RegisterAutoStopRequest {
+    private getFirstAttemptErrorResult({ code, reason }: EdrRegistrationMessage): EdrSubmissionResult {
+        if (this.firstAttemptRejectionErrorCodes.has(code)) {
+            return { isAccepted: false, isRejected: true, rejectionReason: reason }
+        }
+
+        if (this.firstAttemptFailureErrorCodes.has(code)) {
+            return this.getNotRegisteredResult(FopClosureApplicationReasonCodes.SendingFailed, reason)
+        }
+
+        return this.getNotRegisteredResult(FopClosureApplicationReasonCodes.SendingUnconfirmed, reason)
+    }
+
+    private getRepeatAttemptErrorResult({ code, reason }: EdrRegistrationMessage): EdrSubmissionResult {
+        if (this.repeatAttemptRejectionErrorCodes.has(code)) {
+            return { isAccepted: false, isRejected: true, rejectionReason: reason }
+        }
+
+        if (this.repeatAttemptFailureErrorCodes.has(code)) {
+            return this.getNotRegisteredResult(FopClosureApplicationReasonCodes.SendingFailed, reason)
+        }
+
+        return this.getNotRegisteredResult(FopClosureApplicationReasonCodes.SendingUnconfirmed, reason)
+    }
+
+    private getNotRegisteredResult(reasonCode: FopClosureApplicationExpiredReasonCode, failureReason: string): EdrSubmissionNotRegistered {
+        return { isAccepted: false, isRejected: false, reasonCode, failureReason }
+    }
+
+    private toRegisterSubjectAutoStopRequest(params: SubmitApplicationParams): RegisterSubjectAutoStopRequest {
         const { rfId, submittedAt, applicationHashedFile, applicationSignedItem, operationSignedItem } = params
         const clientId = this.utils.random.generateUUID()
 
@@ -47,13 +129,13 @@ export default class FopClosureSubmissionService {
             documents: [
                 {
                     dtName: null,
-                    docNumber: EdrRegisterAutoStopDocumentNumbers.WithoutNumber,
+                    docNumber: EdrRegisterSubjectAutoStopDocumentNumbers.WithoutNumber,
                     docDate: submittedAt.toISOString(),
                     docPublisher: null,
                     docDateFinal: null,
                     reqReqId: null,
                     docTypeExtension: null,
-                    docType: EdrRegisterAutoStopDocumentTypes.Application,
+                    docType: EdrRegisterSubjectAutoStopDocumentTypes.Application,
                     clientId,
                     hash: applicationHashedFile.fileHash,
                 },

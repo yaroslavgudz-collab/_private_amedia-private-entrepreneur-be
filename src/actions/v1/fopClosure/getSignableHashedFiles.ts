@@ -16,7 +16,6 @@ export default class GetSignableHashedFilesAction implements GrpcAppAction<Conte
     readonly validationRules: ValidationSchema<Context['params']> = {
         processId: { type: 'string', empty: false },
         applicationId: { type: 'string', empty: false },
-        nfc: { type: 'boolean', optional: true, convert: true },
     }
 
     constructor(
@@ -28,12 +27,18 @@ export default class GetSignableHashedFilesAction implements GrpcAppAction<Conte
         const {
             headers,
             session: { user },
-            params: { processId, applicationId, nfc },
+            params: { processId, applicationId },
         } = args
 
         return await this.fopClosureDataService.withApplicationLock(
             applicationId,
-            async () => await this.fopClosureSignatureService.getSignableHashedFiles({ user, applicationId, processId, nfc, headers }),
+            async () =>
+                await this.fopClosureSignatureService.getSignableHashedFiles({
+                    userIdentifier: user.identifier,
+                    applicationId,
+                    processId,
+                    headers,
+                }),
         )
     }
 }

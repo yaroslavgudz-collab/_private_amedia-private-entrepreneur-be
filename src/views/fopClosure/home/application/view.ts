@@ -10,7 +10,7 @@ import {
 import { InternalServerError } from '@diia-inhouse/errors'
 import type { Utils } from '@diia-inhouse/utils'
 
-import { ActionType, ActionTypes } from '#services/fopClosure/fopClosure.types.js'
+import { ActionType, ActionTypes, HomeActionSubtypes } from '#services/fopClosure/fopClosure.types.js'
 import { FopClosureApplicationDetails } from '#services/fopClosure/serviceInfo.types.js'
 
 import {
@@ -91,17 +91,16 @@ export class FopClosureHomeApplicationView {
                         label: this.localesFopClosure('home.bottomGroup.btnNewApplication.label'),
                         componentId: 'btn_primary_default',
                         actions: [],
-                        action: { type: ActionTypes.ApplicationClosureStart },
+                        action: { type: ActionTypes.Home, subtype: HomeActionSubtypes.NewApplication },
                     },
                 },
             ]
         }
 
-        /**
-         * TODO: чекаємо від ПМ action кнопок, яких немає в Confluence «Мобільні API».
-         * «До інформації ФОП» у дизайні v4 веде на екран «Інформація про ФОП» батьківського модуля, але action не описаний
-         * (🟡 про «До інформації ФОП» у docs/fopClosure/ba-questions.md). Тут зміниться: картка «ГОТОВО» отримає цю кнопку.
-         */
+        if (status === FopClosureApplicationStatuses.Accepted) {
+            return [this.getFopDetailsBtnPlainAtm()]
+        }
+
         return []
     }
 
@@ -123,6 +122,16 @@ export class FopClosureHomeApplicationView {
                 componentId: 'btn_primary_default',
                 actions: [],
                 action: { type: ActionTypes.ApplicationClosureData, resource: applicationId },
+            },
+        }
+    }
+
+    private getFopDetailsBtnPlainAtm(): WrappedBtnPlainAtm {
+        return {
+            btnPlainAtm: {
+                label: this.localesFopClosure('home.bottomGroup.btnFopDetails.label'),
+                componentId: 'btn_plain',
+                action: { type: ActionTypes.FopDetails },
             },
         }
     }

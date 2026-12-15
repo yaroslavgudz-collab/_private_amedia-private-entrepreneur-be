@@ -32,7 +32,7 @@ service PrivateEntrepreneurServicePublic {
   }
 
   rpc SaveFopClosureApplicationContacts(SaveFopClosureApplicationContactsReq) returns (SaveFopClosureApplicationContactsRes) {
-    option (google.api.http) = {post: "/api/v1/public-service/fop-closure/application/{applicationId}/contacts"};
+    option (google.api.http) = {patch: "/api/v1/public-service/fop-closure/application/{applicationId}/contacts"};
   }
 
   rpc GetFopClosureConfirmationScreen(GetFopClosureConfirmationScreenReq) returns (DesignSystemResponse) {
@@ -51,8 +51,8 @@ service PrivateEntrepreneurServicePublic {
     option (google.api.http) = {get: "/api/v1/public-service/fop-closure/application/{applicationId}/final-screen"};
   }
 
-  rpc CancelFopClosureApplication(CancelFopClosureApplicationReq) returns (DesignSystemResponse) {
-    option (google.api.http) = {post: "/api/v1/public-service/fop-closure/application/{applicationId}"};
+  rpc CancelFopClosureApplication(CancelFopClosureApplicationReq) returns (CancelFopClosureApplicationRes) {
+    option (google.api.http) = {delete: "/api/v1/public-service/fop-closure/application/{applicationId}"};
   }
 }
 

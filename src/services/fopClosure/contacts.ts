@@ -1,4 +1,4 @@
-import { FopClosureApplicationDraftStatuses } from '#models/fopClosureApplication.types.js'
+import { FopClosureApplicationStatuses } from '#models/fopClosureApplication.types.js'
 
 import FopClosureApplicationRepository from '#repositories/fopClosureApplication.js'
 import FopClosureApplicationDataRepository from '#repositories/fopClosureApplicationData.js'
@@ -9,6 +9,8 @@ import FopClosureFileService from './file.js'
 import { NextSteps, ProcessCodes } from './fopClosure.types.js'
 
 export default class FopClosureContactsService {
+    private readonly editableStatuses = [FopClosureApplicationStatuses.Draft]
+
     constructor(
         private readonly fopClosureApplicationRepository: FopClosureApplicationRepository,
         private readonly fopClosureApplicationDataRepository: FopClosureApplicationDataRepository,
@@ -20,7 +22,7 @@ export default class FopClosureContactsService {
         const draftCheck = await this.fopClosureDataService.getDraftWithData({
             userIdentifier,
             applicationId,
-            expectedStatuses: FopClosureApplicationDraftStatuses,
+            expectedStatuses: this.editableStatuses,
         })
 
         if (draftCheck.isStatusChanged) {
@@ -33,40 +35,34 @@ export default class FopClosureContactsService {
     }
 
     async saveContacts(userIdentifier: string, params: SaveApplicationContactsParams): Promise<SaveApplicationContactsResult> {
-        const { applicationId, phoneNumber, email } = params
+        const { applicationId, phone, email } = params
 
         const draftCheck = await this.fopClosureDataService.getDraftWithData({
             userIdentifier,
             applicationId,
-            expectedStatuses: FopClosureApplicationDraftStatuses,
+            expectedStatuses: this.editableStatuses,
         })
 
         if (draftCheck.isStatusChanged) {
             return { processCode: ProcessCodes.ApplicationStatusChanged }
         }
 
-        const { application, dataId, data } = draftCheck
-        const { hashedFiles, ...dataWithoutHashes } = data
-        const updatedData = { ...dataWithoutHashes, phoneNumber: `+${phoneNumber}`, email }
+        const { dataId, data } = draftCheck
+        const updatedData = { ...data, phoneNumber: `+${phone}`, email }
 
         const applicationFileId = await this.fopClosureFileService.createApplicationPdf(applicationId, updatedData)
 
         await this.fopClosureApplicationDataRepository.update(dataId, updatedData)
 
-        const previousApplication = await this.fopClosureApplicationRepository.markAsSignatureAwaiting(
+        const updatedApplication = await this.fopClosureApplicationRepository.markAsSignatureAwaiting(
             userIdentifier,
             applicationId,
-            application.status,
             applicationFileId,
         )
-        if (!previousApplication) {
+        if (!updatedApplication) {
             await this.fopClosureFileService.deleteFileSafe(applicationFileId)
 
             return { processCode: ProcessCodes.ApplicationStatusChanged }
-        }
-
-        if (previousApplication.applicationFileId) {
-            await this.fopClosureFileService.deleteFileSafe(previousApplication.applicationFileId)
         }
 
         return { nextStep: NextSteps.ApplicationClosureData }

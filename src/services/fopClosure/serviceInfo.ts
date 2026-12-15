@@ -8,6 +8,7 @@ import {
     FopClosureApplication,
     FopClosureApplicationDraftStatuses,
     FopClosureApplicationHiddenStatuses,
+    FopClosureApplicationNegativeResultStatuses,
     FopClosureApplicationStatus,
     FopClosureApplicationStatuses,
 } from '#models/fopClosureApplication.types.js'
@@ -27,6 +28,8 @@ export default class FopClosureServiceInfoService {
 
     private readonly draftStatuses: ReadonlySet<FopClosureApplicationStatus> = new Set(FopClosureApplicationDraftStatuses)
 
+    private readonly negativeResultStatuses: ReadonlySet<FopClosureApplicationStatus> = new Set(FopClosureApplicationNegativeResultStatuses)
+
     constructor(
         private readonly logger: Logger,
         private readonly utils: Utils,
@@ -40,7 +43,7 @@ export default class FopClosureServiceInfoService {
 
     async getServiceInfo(user: UserTokenData, params: GetServiceInfoParams): Promise<FopClosureServiceInfo> {
         const { identifier: userIdentifier } = user
-        const { nfc, applicationId } = params
+        const { nfc, applicationId, newApplication } = params
 
         const latestApplication = await this.fopClosureApplicationRepository.findLatestByUserIdentifier(userIdentifier)
 
@@ -48,7 +51,7 @@ export default class FopClosureServiceInfoService {
             return { processCode: ProcessCodes.NewerApplicationSubmitted }
         }
 
-        if (latestApplication && !this.hiddenStatuses.has(latestApplication.status)) {
+        if (latestApplication && this.isApplicationShown(latestApplication.status, newApplication)) {
             const data = await this.getDataSafe(latestApplication)
             const isAccepted = latestApplication.status === FopClosureApplicationStatuses.Accepted
 
@@ -76,6 +79,14 @@ export default class FopClosureServiceInfoService {
         }
 
         return { application: null }
+    }
+
+    private isApplicationShown(status: FopClosureApplicationStatus, newApplication?: boolean): boolean {
+        if (this.hiddenStatuses.has(status)) {
+            return false
+        }
+
+        return !newApplication || !this.negativeResultStatuses.has(status)
     }
 
     private async isNewerApplicationSubmitted(

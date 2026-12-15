@@ -17,6 +17,7 @@ export default class GetServiceInfoAction implements GrpcAppAction<Context> {
     readonly validationRules: ValidationSchema<Context['params']> = {
         nfc: { type: 'boolean', optional: true, convert: true },
         id: { type: 'string', optional: true, empty: false },
+        newApplication: { type: 'boolean', optional: true, convert: true },
     }
 
     constructor(
@@ -26,11 +27,11 @@ export default class GetServiceInfoAction implements GrpcAppAction<Context> {
 
     async handler(args: Context): Promise<ActionResult> {
         const {
-            params: { nfc, id: applicationId },
+            params: { nfc, id: applicationId, newApplication },
             session: { user },
         } = args
 
-        const result = await this.fopClosureServiceInfoService.getServiceInfo(user, { nfc, applicationId })
+        const result = await this.fopClosureServiceInfoService.getServiceInfo(user, { nfc, applicationId, newApplication })
 
         return this.fopClosureHomeView.toScreen(result)
     }

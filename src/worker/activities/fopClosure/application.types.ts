@@ -39,5 +39,8 @@ export type SubmissionSignedFiles = Pick<SubmitApplicationParams, 'applicationHa
 export const ActivityFailureTypes = {
     ApplicationNotSending: 'APPLICATION_NOT_SENDING',
     MissingApplicationData: 'MISSING_APPLICATION_DATA',
-    InvalidRegistryRequest: 'INVALID_REGISTRY_REQUEST',
+    SubmissionFailed: 'SUBMISSION_FAILED',
+    SubmissionUnconfirmed: 'SUBMISSION_UNCONFIRMED',
 } as const
+
+export type ActivityFailureType = (typeof ActivityFailureTypes)[keyof typeof ActivityFailureTypes]

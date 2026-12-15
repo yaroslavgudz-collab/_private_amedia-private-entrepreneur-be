@@ -26,7 +26,7 @@ export class FopClosureConfirmationView {
     ) {}
 
     toScreen(params: ViewParams): ViewScreen {
-        if (params.isStatusChanged) {
+        if (params.isRefused) {
             return this.sharedProcessCodeView.toScreen({ processCode: params.processCode })
         }
 

@@ -48,6 +48,7 @@
     "home.bottomGroup.btnSignApplication.label": "Перейти до підпису",
     "home.bottomGroup.btnContinueApplication.label": "Продовжити",
     "home.bottomGroup.btnCancelApplication.label": "Скасувати заяву",
+    "home.bottomGroup.btnFopDetails.label": "До інформації ФОП",
 
     "contacts.body.titleCentralizedMlc.label": "Контактні дані",
     "contacts.body.inputPhoneCodeOrgV2.label": "Контактний номер телефону",

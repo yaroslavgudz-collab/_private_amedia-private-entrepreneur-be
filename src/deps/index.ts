@@ -4,6 +4,7 @@ import { AuthServiceDefinition } from '@diia-inhouse/auth-service-client'
 import { AuthService } from '@diia-inhouse/crypto'
 import { EncryptedStorageService } from '@diia-inhouse/db'
 import { DiiaSignaturePrivateDefinition } from '@diia-inhouse/diia-signature-service-client'
+import { DocumentsServiceDefinition } from '@diia-inhouse/documents-service-client'
 import { FileDefinition } from '@diia-inhouse/file-service-client'
 import { I18nextService } from '@diia-inhouse/i18n'
 import { SupergenDefinition } from '@diia-inhouse/super-gen-client'
@@ -19,7 +20,14 @@ import { AppDeps, GrpcClientsDeps, LocalesDeps, ProvidersDeps, ServicesDeps } fr
 
 export default async (config: AppConfig): ReturnType<DepsFactoryFn<AppConfig, AppDeps>> => {
     const {
-        grpc: { authServiceAddress, diiaSignatureServiceAddress, fileServiceAddress, supergenServiceAddress, userServiceAddress },
+        grpc: {
+            authServiceAddress,
+            diiaSignatureServiceAddress,
+            documentsServiceAddress,
+            fileServiceAddress,
+            supergenServiceAddress,
+            userServiceAddress,
+        },
         temporal,
         auth: authConfig,
     } = config
@@ -30,6 +38,9 @@ export default async (config: AppConfig): ReturnType<DepsFactoryFn<AppConfig, Ap
         ).singleton(),
         diiaSignaturePrivateClient: asFunction((grpcClientFactory: GrpcClientFactory) =>
             grpcClientFactory.createGrpcClient(DiiaSignaturePrivateDefinition, diiaSignatureServiceAddress),
+        ).singleton(),
+        documentsServiceClient: asFunction((grpcClientFactory: GrpcClientFactory) =>
+            grpcClientFactory.createGrpcClient(DocumentsServiceDefinition, documentsServiceAddress),
         ).singleton(),
         fileClient: asFunction((grpcClientFactory: GrpcClientFactory) =>
             grpcClientFactory.createGrpcClient(FileDefinition, fileServiceAddress),

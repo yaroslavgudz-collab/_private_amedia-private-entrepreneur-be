@@ -2,7 +2,6 @@ import { DSTopGroupItem, Icon, PaddingModeType } from '@diia-inhouse/design-syst
 
 import { ActionTypes } from '#services/fopClosure/fopClosure.types.js'
 
-import { SharedProcessCodeView } from '#views/shared/processCode/view.js'
 import { ViewScreen } from '#views/shared/screen/types.js'
 import { SharedTopGroupView } from '#views/shared/topGroup/view.js'
 import { LocalesFopClosure, WrappedBtnPrimaryDefaultAtm, WrappedFinalScreenBlockMlc } from '#views/types.js'
@@ -11,14 +10,9 @@ export class FopClosureCancellationView {
     constructor(
         private readonly localesFopClosure: LocalesFopClosure,
         private readonly sharedTopGroupView: SharedTopGroupView,
-        private readonly sharedProcessCodeView: SharedProcessCodeView,
     ) {}
 
-    toScreen(processCode?: number): ViewScreen {
-        if (processCode) {
-            return this.sharedProcessCodeView.toScreen({ processCode })
-        }
-
+    toScreen(): ViewScreen {
         return {
             topGroup: this.getTopGroup(),
             body: [],

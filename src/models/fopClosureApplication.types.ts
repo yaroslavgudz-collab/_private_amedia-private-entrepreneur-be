@@ -39,6 +39,13 @@ export const FopClosureApplicationClosableStatuses = [
 
 export type FopClosureApplicationClosableStatus = (typeof FopClosureApplicationClosableStatuses)[number]
 
+export const FopClosureApplicationNegativeResultStatuses = [
+    FopClosureApplicationStatuses.Rejected,
+    FopClosureApplicationStatuses.Expired,
+] as const
+
+export type FopClosureApplicationNegativeResultStatus = (typeof FopClosureApplicationNegativeResultStatuses)[number]
+
 export const FopClosureApplicationFinishedStatuses = [
     FopClosureApplicationStatuses.Cancelled,
     FopClosureApplicationStatuses.Closed,

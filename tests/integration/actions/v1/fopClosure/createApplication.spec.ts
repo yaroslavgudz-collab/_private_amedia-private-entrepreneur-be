@@ -4,8 +4,11 @@ import { clientCallOptions } from '@diia-inhouse/diia-app'
 
 import { Types } from '@diia-inhouse/db'
 import { ExternalCommunicator } from '@diia-inhouse/diia-queue'
+import { DocumentsServiceClient } from '@diia-inhouse/documents-service-client'
+import { FileClient } from '@diia-inhouse/file-service-client'
 import TestKit from '@diia-inhouse/test'
-import { UserSession } from '@diia-inhouse/types'
+import { HttpStatusCode, UserSession } from '@diia-inhouse/types'
+import { UserServiceClient } from '@diia-inhouse/user-service-client'
 import { TemporalClient } from '@diia-inhouse/workflow/client'
 
 import CreateApplicationAction from '#actions/v1/fopClosure/createApplication.js'
@@ -14,12 +17,23 @@ import { ActionResult } from '#actions/v1/fopClosure/createApplication.types.js'
 import { NextSteps, ProcessCodes } from '#services/fopClosure/fopClosure.types.js'
 
 import EdrProvider from '#providers/edr/index.js'
-import { CheckSubjectAutoStopResponse, EdrCheckSubjectAutoStopErrorCodes, EdrRegistrationMessage } from '#providers/edr/types.js'
+import {
+    CheckSubjectAutoStopResponse,
+    EdrCheckSubjectAutoStopErrorCodes,
+    EdrRegistrationMessage,
+    EdrRegistrationMessageLevels,
+} from '#providers/edr/types.js'
 
-import { FopClosureApplication, FopClosureApplicationStatus, FopClosureApplicationStatuses } from '#models/fopClosureApplication.types.js'
+import {
+    FopClosureApplication,
+    FopClosureApplicationReasonCodes,
+    FopClosureApplicationStatus,
+    FopClosureApplicationStatuses,
+} from '#models/fopClosureApplication.types.js'
 import { ApplicationData } from '#models/fopClosureApplicationData.types.js'
 
-import { dbUtils, findApplicationsByUser } from '#tests/utils/dbUtils.js'
+import { getDocumentsToProcessResponse } from '#tests/mocks/documents.js'
+import { dbUtils, findApplication, findApplicationsByUser } from '#tests/utils/dbUtils.js'
 import { getApp } from '#tests/utils/getApp.js'
 
 import { AppConfig } from '#configs/config.types.js'
@@ -33,9 +47,11 @@ const databaseErrorMessage = 'Database is unavailable'
 const temporalErrorMessage = 'Temporal is unavailable'
 const rfId = 1234567
 const previousRfId = 7654321
+const previousApplicationFileId = 'previous-application-file-id'
+const previousExtractFileId = 'previous-extract-file-id'
 
-function getEdrError(code: number): EdrRegistrationMessage {
-    return { code, reason: `EDR refusal ${code}` }
+function getEdrError(code: number, level: string = EdrRegistrationMessageLevels.Error): EdrRegistrationMessage {
+    return { code, reason: `EDR refusal ${code}`, level }
 }
 
 function getApplicationData(session: UserSession): ApplicationData {
@@ -50,6 +66,9 @@ describe(`Action ${CreateApplicationAction.name}`, () => {
     let fopClosureApplicationRepository: FopClosureApplicationRepository
     let fopClosureApplicationDataRepository: FopClosureApplicationDataRepository
     let edrProvider: EdrProvider
+    let userServiceClient: UserServiceClient
+    let documentsServiceClient: DocumentsServiceClient
+    let fileClient: FileClient
     let external: ExternalCommunicator
     let temporalClient: DeepMockProxy<TemporalClient>
     let config: AppConfig
@@ -66,6 +85,9 @@ describe(`Action ${CreateApplicationAction.name}`, () => {
             'fopClosureApplicationDataRepository',
         )
         edrProvider = app.container.resolve<EdrProvider>('edrProvider')
+        userServiceClient = app.container.resolve<UserServiceClient>('userServiceClient')
+        documentsServiceClient = app.container.resolve<DocumentsServiceClient>('documentsServiceClient')
+        fileClient = app.container.resolve<FileClient>('fileClient')
         external = app.container.resolve<ExternalCommunicator>('external')
         temporalClient = app.container.resolve('temporalClient') as DeepMockProxy<TemporalClient>
         config = app.container.resolve<AppConfig>('config')
@@ -74,7 +96,12 @@ describe(`Action ${CreateApplicationAction.name}`, () => {
     beforeEach(() => {
         cleanupUserIdentifiers = []
         cleanupDataIds = []
+        vi.spyOn(userServiceClient, 'hasDocuments').mockResolvedValue({ hasDocuments: true, missingDocuments: [] })
+        vi.spyOn(documentsServiceClient, 'getDocumentsToProcess').mockResolvedValue(
+            getDocumentsToProcessResponse({ internalPassport: [{}] }),
+        )
         vi.spyOn(edrProvider, 'checkSubjectAutoStop').mockResolvedValue({ rfId, errors: [] })
+        vi.spyOn(fileClient, 'deleteStorageFile').mockResolvedValue({})
     })
 
     afterEach(async () => {
@@ -201,6 +228,80 @@ describe(`Action ${CreateApplicationAction.name}`, () => {
         })
     })
 
+    describe('previous application with a negative result', () => {
+        it.each([
+            { status: FopClosureApplicationStatuses.Rejected, reasonCode: FopClosureApplicationReasonCodes.ClosedRejected },
+            { status: FopClosureApplicationStatuses.Expired, reasonCode: FopClosureApplicationReasonCodes.ClosedExpired },
+        ])('should close the $status application with its files and data before creating a new draft', async ({ status, reasonCode }) => {
+            // Arrange
+            const session = getSession()
+
+            const previousDataId = await fopClosureApplicationDataRepository.create(getApplicationData(session))
+            const previous = await seed(session, {
+                status,
+                dataId: previousDataId,
+                applicationFileId: previousApplicationFileId,
+                extractFileId: previousExtractFileId,
+            })
+
+            // Act
+            const result = await createApplication(session)
+
+            // Assert
+            const draft = (await findApplicationsByUser(session.user.identifier)).find(
+                ({ applicationId }) => applicationId !== previous.applicationId,
+            )
+            const closed = await findApplication(previous.applicationId)
+
+            expect(result).toEqual<ActionResult>({ nextStep: NextSteps.ApplicationClosureContacts, applicationId: draft?.applicationId })
+            expect(closed).toMatchObject({ status: FopClosureApplicationStatuses.Closed, reasonCode })
+            expect(closed?.dataId).toBeUndefined()
+            expect(closed?.applicationFileId).toBeUndefined()
+            expect(closed?.extractFileId).toBeUndefined()
+            expect(await fopClosureApplicationDataRepository.getSafe(previousDataId)).toBeUndefined()
+            expect(fileClient.deleteStorageFile).toHaveBeenCalledWith({ id: previousApplicationFileId })
+            expect(fileClient.deleteStorageFile).toHaveBeenCalledWith({ id: previousExtractFileId })
+        })
+
+        it.each([FopClosureApplicationStatuses.Cancelled, FopClosureApplicationStatuses.Closed])(
+            'should keep the %s application as it is when creating a new draft',
+            async (status) => {
+                // Arrange
+                const session = getSession()
+
+                const previous = await seed(session, { status, applicationFileId: previousApplicationFileId })
+
+                // Act
+                await createApplication(session)
+
+                // Assert
+                expect(await findApplication(previous.applicationId)).toMatchObject({
+                    status,
+                    applicationFileId: previousApplicationFileId,
+                })
+                expect(fileClient.deleteStorageFile).not.toHaveBeenCalled()
+            },
+        )
+
+        it('should keep the rejected application when the registry refuses the new one', async () => {
+            // Arrange
+            const session = getSession()
+
+            const previous = await seed(session, { status: FopClosureApplicationStatuses.Rejected })
+
+            vi.spyOn(edrProvider, 'checkSubjectAutoStop').mockResolvedValueOnce({
+                errors: [getEdrError(EdrCheckSubjectAutoStopErrorCodes.OperationForbidden)],
+            })
+
+            // Act
+            const result = await createApplication(session)
+
+            // Assert
+            expect(result).toEqual<ActionResult>({ processCode: ProcessCodes.EdrOperationForbidden })
+            expect((await findApplication(previous.applicationId))?.status).toBe(FopClosureApplicationStatuses.Rejected)
+        })
+    })
+
     describe('concurrent creation', () => {
         it.each([FopClosureApplicationStatuses.Draft, FopClosureApplicationStatuses.Sending])(
             `should return ${ProcessCodes.ApplicationAlreadySubmitted} processCode and remove its own data when a concurrent request left a %s application`,
@@ -295,15 +396,18 @@ describe(`Action ${CreateApplicationAction.name}`, () => {
         })
 
         it.each<CheckSubjectAutoStopResponse>([{ rfId: null, errors: null }, { errors: [] }])(
-            `should return ${ProcessCodes.EdrSubjectNotFound} processCode when the registry returns neither rfId nor errors: %o`,
+            `should return ${ProcessCodes.EdrRegistryUnavailable} processCode when the registry returns neither rfId nor errors: %o`,
             async (response) => {
+                // Arrange
                 const session = getSession()
 
                 vi.spyOn(edrProvider, 'checkSubjectAutoStop').mockResolvedValueOnce(response)
 
+                // Act
                 const result = await createApplication(session)
 
-                expect(result).toEqual<ActionResult>({ processCode: ProcessCodes.EdrSubjectNotFound })
+                // Assert
+                expect(result).toEqual<ActionResult>({ processCode: ProcessCodes.EdrRegistryUnavailable })
                 expect(await findApplicationsByUser(session.user.identifier)).toHaveLength(0)
             },
         )
@@ -347,13 +451,48 @@ describe(`Action ${CreateApplicationAction.name}`, () => {
             expect(result).toEqual<ActionResult>({ processCode: ProcessCodes.EdrRegistryUnavailable })
         })
 
-        it('should return the processCode of the first known refusal when the registry returns several', async () => {
+        it('should return the processCode of the refusal with the highest level when the registry returns several', async () => {
             // Arrange
             const session = getSession()
             const errors = [
-                getEdrError(19999),
-                getEdrError(EdrCheckSubjectAutoStopErrorCodes.UnfinishedRegistrationActions),
-                getEdrError(EdrCheckSubjectAutoStopErrorCodes.RegistrationActionsBanned),
+                getEdrError(EdrCheckSubjectAutoStopErrorCodes.SubjectNotFound, EdrRegistrationMessageLevels.Info),
+                getEdrError(EdrCheckSubjectAutoStopErrorCodes.UnfinishedRegistrationActions, EdrRegistrationMessageLevels.Warning),
+                getEdrError(EdrCheckSubjectAutoStopErrorCodes.RegistrationActionsBanned, EdrRegistrationMessageLevels.Error),
+                getEdrError(EdrCheckSubjectAutoStopErrorCodes.OperationForbidden, EdrRegistrationMessageLevels.Error),
+            ]
+
+            vi.spyOn(edrProvider, 'checkSubjectAutoStop').mockResolvedValueOnce({ errors })
+
+            // Act
+            const result = await createApplication(session)
+
+            // Assert
+            expect(result).toEqual<ActionResult>({ processCode: ProcessCodes.EdrRegistrationActionsBanned })
+        })
+
+        it('should return the processCode of the first refusal when the registry returns several of the same level', async () => {
+            // Arrange
+            const session = getSession()
+            const errors = [
+                getEdrError(EdrCheckSubjectAutoStopErrorCodes.UnfinishedCaseTransfer, EdrRegistrationMessageLevels.Warning),
+                getEdrError(EdrCheckSubjectAutoStopErrorCodes.UnfinishedRegistrationActions, EdrRegistrationMessageLevels.Warning),
+            ]
+
+            vi.spyOn(edrProvider, 'checkSubjectAutoStop').mockResolvedValueOnce({ errors })
+
+            // Act
+            const result = await createApplication(session)
+
+            // Assert
+            expect(result).toEqual<ActionResult>({ processCode: ProcessCodes.EdrUnfinishedCaseTransfer })
+        })
+
+        it('should rank the refusal without the level below the ones with a level', async () => {
+            // Arrange
+            const session = getSession()
+            const errors = [
+                { code: EdrCheckSubjectAutoStopErrorCodes.RegistrationActionsBanned, reason: 'EDR refusal without the level' },
+                getEdrError(EdrCheckSubjectAutoStopErrorCodes.UnfinishedRegistrationActions, EdrRegistrationMessageLevels.Info),
             ]
 
             vi.spyOn(edrProvider, 'checkSubjectAutoStop').mockResolvedValueOnce({ errors })
@@ -363,6 +502,113 @@ describe(`Action ${CreateApplicationAction.name}`, () => {
 
             // Assert
             expect(result).toEqual<ActionResult>({ processCode: ProcessCodes.EdrUnfinishedRegistrationActions })
+        })
+
+        it('should read the level of the refusal in any letter case', async () => {
+            // Arrange
+            const session = getSession()
+            const errors = [
+                getEdrError(EdrCheckSubjectAutoStopErrorCodes.UnfinishedRegistrationActions, EdrRegistrationMessageLevels.Info),
+                getEdrError(EdrCheckSubjectAutoStopErrorCodes.OperationForbidden, 'error'),
+            ]
+
+            vi.spyOn(edrProvider, 'checkSubjectAutoStop').mockResolvedValueOnce({ errors })
+
+            // Act
+            const result = await createApplication(session)
+
+            // Assert
+            expect(result).toEqual<ActionResult>({ processCode: ProcessCodes.EdrOperationForbidden })
+        })
+
+        it(`should return ${ProcessCodes.EdrRegistryUnavailable} processCode when the refusal with the highest level has an unknown code`, async () => {
+            // Arrange
+            const session = getSession()
+            const errors = [
+                getEdrError(EdrCheckSubjectAutoStopErrorCodes.RegistrationActionsBanned, EdrRegistrationMessageLevels.Warning),
+                getEdrError(19999, EdrRegistrationMessageLevels.Error),
+            ]
+
+            vi.spyOn(edrProvider, 'checkSubjectAutoStop').mockResolvedValueOnce({ errors })
+
+            // Act
+            const result = await createApplication(session)
+
+            // Assert
+            expect(result).toEqual<ActionResult>({ processCode: ProcessCodes.EdrRegistryUnavailable })
+        })
+    })
+
+    describe('restrictions', () => {
+        it(`should return ${ProcessCodes.RnokppNotVerified} processCode without reaching the registry when user has no verified taxpayer card`, async () => {
+            // Arrange
+            const session = getSession()
+
+            vi.spyOn(userServiceClient, 'hasDocuments').mockResolvedValueOnce({ hasDocuments: false, missingDocuments: [] })
+
+            // Act
+            const result = await createApplication(session)
+
+            // Assert
+            expect(result).toEqual<ActionResult>({ processCode: ProcessCodes.RnokppNotVerified })
+            expect(userServiceClient.hasDocuments).toHaveBeenCalledOnce()
+            expect(documentsServiceClient.getDocumentsToProcess).not.toHaveBeenCalled()
+            expect(edrProvider.checkSubjectAutoStop).not.toHaveBeenCalled()
+            expect(await findApplicationsByUser(session.user.identifier)).toHaveLength(0)
+            expect(temporalClient.workflow.start).not.toHaveBeenCalled()
+        })
+
+        it(`should return ${ProcessCodes.MissingIdentityDocuments} processCode without reaching the registry when user has no identity document`, async () => {
+            // Arrange
+            const session = getSession()
+
+            vi.spyOn(documentsServiceClient, 'getDocumentsToProcess').mockResolvedValueOnce(
+                getDocumentsToProcessResponse({ internalPassport: [] }),
+            )
+
+            // Act
+            const result = await createApplication(session)
+
+            // Assert
+            expect(result).toEqual<ActionResult>({ processCode: ProcessCodes.MissingIdentityDocuments })
+            expect(documentsServiceClient.getDocumentsToProcess).toHaveBeenCalledOnce()
+            expect(edrProvider.checkSubjectAutoStop).not.toHaveBeenCalled()
+            expect(await findApplicationsByUser(session.user.identifier)).toHaveLength(0)
+        })
+
+        it(`should return ${ProcessCodes.DemographicRegistryUnavailable} processCode without reaching the registry when the identity documents registry is unavailable`, async () => {
+            // Arrange
+            const session = getSession()
+
+            vi.spyOn(documentsServiceClient, 'getDocumentsToProcess').mockResolvedValueOnce(
+                getDocumentsToProcessResponse({ internalPassport: [] }, HttpStatusCode.INTERNAL_SERVER_ERROR),
+            )
+
+            // Act
+            const result = await createApplication(session)
+
+            // Assert
+            expect(result).toEqual<ActionResult>({ processCode: ProcessCodes.DemographicRegistryUnavailable })
+            expect(edrProvider.checkSubjectAutoStop).not.toHaveBeenCalled()
+            expect(await findApplicationsByUser(session.user.identifier)).toHaveLength(0)
+        })
+
+        it(`should check the latest application first and return ${ProcessCodes.ApplicationAlreadySubmitted} processCode without checking the documents`, async () => {
+            // Arrange
+            const session = getSession()
+
+            await seedDraft(session)
+
+            vi.spyOn(userServiceClient, 'hasDocuments').mockResolvedValueOnce({ hasDocuments: false, missingDocuments: [] })
+
+            // Act
+            const result = await createApplication(session)
+
+            // Assert
+            expect(result).toEqual<ActionResult>({ processCode: ProcessCodes.ApplicationAlreadySubmitted })
+            expect(userServiceClient.hasDocuments).not.toHaveBeenCalled()
+            expect(documentsServiceClient.getDocumentsToProcess).not.toHaveBeenCalled()
+            expect(edrProvider.checkSubjectAutoStop).not.toHaveBeenCalled()
         })
     })
 

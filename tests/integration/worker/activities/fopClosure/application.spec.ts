@@ -6,14 +6,20 @@ import { DeepMockProxy } from 'vitest-mock-extended'
 import { EncryptedStorageService, Types } from '@diia-inhouse/db'
 import { EventBus, ExternalCommunicator } from '@diia-inhouse/diia-queue'
 import { FileClient } from '@diia-inhouse/file-service-client'
-import { DurationMs, TemplateStub } from '@diia-inhouse/types'
+import { DurationMs, HttpStatusCode, Logger, TemplateStub } from '@diia-inhouse/types'
 import { TemporalClient } from '@diia-inhouse/workflow/client'
 import { MockActivityEnvironment } from '@diia-inhouse/workflow/testing'
 
 import { MessageTemplateCode, MessageTemplateCodes } from '#services/fopClosure/notification.types.js'
 
 import EdrProvider from '#providers/edr/index.js'
-import { EdrRegisterAutoStopDocumentNumbers, EdrRegisterAutoStopDocumentTypes } from '#providers/edr/types.js'
+import {
+    EdrRegisterSubjectAutoStopDocumentNumbers,
+    EdrRegisterSubjectAutoStopDocumentTypes,
+    EdrRegisterSubjectAutoStopErrorCodes,
+    EdrRegistrationMessage,
+    EdrRegistrationMessageLevels,
+} from '#providers/edr/types.js'
 
 import {
     FopClosureApplication,
@@ -46,10 +52,20 @@ const code = 555
 const extractContent = Buffer.from('extract').toString('base64')
 const extractNotReadyMessage = 'EDR extract is not ready'
 const rejectionReason = 'rejection reason from the registry'
+const unknownErrorCode = 99999
+const errorCodes = EdrRegisterSubjectAutoStopErrorCodes
 const applicationHash = 'application-hash'
 const operationHash = 'operation-hash'
 const applicationSignature = 'application-signature'
 const operationSignature = 'operation-signature'
+
+function getRegistryError(
+    errorCode: number,
+    reason = rejectionReason,
+    level: string = EdrRegistrationMessageLevels.Error,
+): EdrRegistrationMessage {
+    return { id: 'Client', code: errorCode, reason, level, causeBy: 'subjFullName' }
+}
 
 function getApplicationData(overrides: Partial<ApplicationData> = {}): ApplicationData {
     return {
@@ -69,12 +85,23 @@ interface SeededSendingApplication {
     submittedAt: Date
 }
 
+const homeAction = { type: 'fopClosure', subtype: 'homeFopClosure' }
+
 const getPushPayload = (templateCode: MessageTemplateCode, application: FopClosureApplication, templateParams?: object): object =>
     expect.objectContaining({
         templateCode,
         userIdentifier: application.userIdentifier,
         resourceId: application.applicationId,
         templateParams,
+        action: homeAction,
+    })
+
+const getCancelledPushPayload = (application: FopClosureApplication): object =>
+    expect.objectContaining({
+        templateCode: MessageTemplateCodes.ApplicationCancelled,
+        userIdentifier: application.userIdentifier,
+        resourceId: undefined,
+        action: homeAction,
     })
 
 describe(`Activities ${FopClosureApplicationActivities.name}`, () => {
@@ -267,7 +294,11 @@ describe(`Activities ${FopClosureApplicationActivities.name}`, () => {
                 })
                 expect(fileClient.deleteStorageFile).toHaveBeenCalledExactlyOnceWith({ id: applicationFileId })
                 expect(await dataRepository.getSafe(dataId)).toBeUndefined()
-                expectPushed(MessageTemplateCodes.ApplicationCancelled, draft)
+                expect(eventBus.publish).toHaveBeenCalledExactlyOnceWith(
+                    InternalEvents.NotifyWithPushes,
+                    getCancelledPushPayload(draft),
+                    expect.anything(),
+                )
                 expect(temporalClient.workflow.getHandle).not.toHaveBeenCalled()
             },
         )
@@ -335,7 +366,7 @@ describe(`Activities ${FopClosureApplicationActivities.name}`, () => {
             // Arrange
             const { application, data, dataId, submittedAt } = await seedSending()
             const registerSpy = vi
-                .spyOn(edrProvider, 'registerAutoStop')
+                .spyOn(edrProvider, 'registerSubjectAutoStop')
                 .mockResolvedValueOnce({ OpId: opId, Code: code, InternalRfNum: internalRfNum, errors: null })
 
             // Act
@@ -350,13 +381,13 @@ describe(`Activities ${FopClosureApplicationActivities.name}`, () => {
                 documents: [
                     {
                         dtName: null,
-                        docNumber: EdrRegisterAutoStopDocumentNumbers.WithoutNumber,
+                        docNumber: EdrRegisterSubjectAutoStopDocumentNumbers.WithoutNumber,
                         docDate: submittedAt.toISOString(),
                         docPublisher: null,
                         docDateFinal: null,
                         reqReqId: null,
                         docTypeExtension: null,
-                        docType: EdrRegisterAutoStopDocumentTypes.Application,
+                        docType: EdrRegisterSubjectAutoStopDocumentTypes.Application,
                         clientId: expect.any(String),
                         hash: applicationHash,
                     },
@@ -381,20 +412,21 @@ describe(`Activities ${FopClosureApplicationActivities.name}`, () => {
 
             // Assert
             expect(receiveDirectSpy).toHaveBeenCalledExactlyOnceWith(
-                ExternalEvents.RegisterAutoStop,
+                ExternalEvents.RegisterSubjectAutoStop,
                 expect.objectContaining({ rfId }),
                 expect.objectContaining({ timeout: config.providers.edr.submissionTimeoutMs }),
             )
         })
 
-        it('should return the refusal with the reason of the last registry error as is', async () => {
+        it('should return the refusal with the reason of the first registry error of the highest level', async () => {
             // Arrange
             const { application } = await seedSending()
 
-            vi.spyOn(edrProvider, 'registerAutoStop').mockResolvedValueOnce({
+            vi.spyOn(edrProvider, 'registerSubjectAutoStop').mockResolvedValueOnce({
                 errors: [
-                    { code: 1, reason: rejectionReason },
-                    { code: 2, reason: 'second reason' },
+                    getRegistryError(errorCodes.UnfinishedCaseTransfer, 'warning reason', EdrRegistrationMessageLevels.Warning),
+                    getRegistryError(errorCodes.RegistrationActionsBanned),
+                    getRegistryError(errorCodes.OperationForbidden, 'second error reason'),
                 ],
             })
 
@@ -402,20 +434,143 @@ describe(`Activities ${FopClosureApplicationActivities.name}`, () => {
             const result = await testEnv.run(activities.submitApplication.bind(activities), { applicationId: application.applicationId })
 
             // Assert
-            expect(result).toEqual({ isAccepted: false, isRequestInvalid: false, rejectionReason: 'second reason' })
+            expect(result).toEqual({ isAccepted: false, isRejected: true, rejectionReason })
             expect((await findApplication(application.applicationId))?.status).toBe(FopClosureApplicationStatuses.Sending)
         })
 
-        it('should throw a non-retryable error when the registry does not take the request', async () => {
+        it.each([10003, 10004, 10005, 10006])(
+            'should return the refusal on the first attempt when the registry returns the error %s',
+            async (errorCode) => {
+                // Arrange
+                const { application } = await seedSending()
+
+                vi.spyOn(edrProvider, 'registerSubjectAutoStop').mockResolvedValueOnce({ errors: [getRegistryError(errorCode)] })
+
+                // Act
+                const result = await testEnv.run(activities.submitApplication.bind(activities), {
+                    applicationId: application.applicationId,
+                })
+
+                // Assert
+                expect(result).toEqual({ isAccepted: false, isRejected: true, rejectionReason })
+            },
+        )
+
+        it.each([9002, 9003, 10000, 10001, 10002, 10007, 10008, 10009, 10010, 10011, 10012, 10013, 10014, 10015, 10017])(
+            `should throw a non retryable ${ActivityFailureTypes.SubmissionFailed} error on the first attempt when the registry returns the error %s`,
+            async (errorCode) => {
+                // Arrange
+                const { application } = await seedSending()
+
+                vi.spyOn(edrProvider, 'registerSubjectAutoStop').mockResolvedValueOnce({ errors: [getRegistryError(errorCode)] })
+
+                // Act & Assert
+                await expect(
+                    testEnv.run(activities.submitApplication.bind(activities), { applicationId: application.applicationId }),
+                ).rejects.toMatchObject({ nonRetryable: true, type: ActivityFailureTypes.SubmissionFailed })
+                expect((await findApplication(application.applicationId))?.status).toBe(FopClosureApplicationStatuses.Sending)
+            },
+        )
+
+        it(`should throw a non retryable ${ActivityFailureTypes.SubmissionUnconfirmed} error on the first attempt when the registry returns an unknown error`, async () => {
             // Arrange
             const { application } = await seedSending()
 
-            vi.spyOn(edrProvider, 'registerAutoStop').mockResolvedValueOnce({ errorMessage: 'validation error' })
+            vi.spyOn(edrProvider, 'registerSubjectAutoStop').mockResolvedValueOnce({ errors: [getRegistryError(unknownErrorCode)] })
 
             // Act & Assert
             await expect(
                 testEnv.run(activities.submitApplication.bind(activities), { applicationId: application.applicationId }),
-            ).rejects.toMatchObject({ nonRetryable: true, type: ActivityFailureTypes.InvalidRegistryRequest })
+            ).rejects.toMatchObject({ nonRetryable: true, type: ActivityFailureTypes.SubmissionUnconfirmed })
+            expect((await findApplication(application.applicationId))?.status).toBe(FopClosureApplicationStatuses.Sending)
+        })
+
+        it.each([10004, 10005])('should return the refusal on a retry when the registry returns the error %s', async (errorCode) => {
+            // Arrange
+            const { application } = await seedSending()
+            const retryTestEnv = new MockActivityEnvironment({ attempt: 2 })
+
+            vi.spyOn(edrProvider, 'registerSubjectAutoStop').mockResolvedValueOnce({ errors: [getRegistryError(errorCode)] })
+
+            // Act
+            const result = await retryTestEnv.run(activities.submitApplication.bind(activities), {
+                applicationId: application.applicationId,
+            })
+
+            // Assert
+            expect(result).toEqual({ isAccepted: false, isRejected: true, rejectionReason })
+        })
+
+        it.each([10002, 10003, 10006, unknownErrorCode])(
+            `should throw a non retryable ${ActivityFailureTypes.SubmissionUnconfirmed} error on a retry when the registry returns the error %s`,
+            async (errorCode) => {
+                // Arrange
+                const { application } = await seedSending()
+                const retryTestEnv = new MockActivityEnvironment({ attempt: 2 })
+
+                vi.spyOn(edrProvider, 'registerSubjectAutoStop').mockResolvedValueOnce({ errors: [getRegistryError(errorCode)] })
+
+                // Act & Assert
+                await expect(
+                    retryTestEnv.run(activities.submitApplication.bind(activities), { applicationId: application.applicationId }),
+                ).rejects.toMatchObject({ nonRetryable: true, type: ActivityFailureTypes.SubmissionUnconfirmed })
+            },
+        )
+
+        it.each([9002, 9003, 10000, 10001, 10007, 10008, 10009, 10010, 10011, 10012, 10013, 10014, 10015, 10017])(
+            `should throw a non retryable ${ActivityFailureTypes.SubmissionFailed} error on a retry when the registry returns the error %s`,
+            async (errorCode) => {
+                // Arrange
+                const { application } = await seedSending()
+                const retryTestEnv = new MockActivityEnvironment({ attempt: 2 })
+
+                vi.spyOn(edrProvider, 'registerSubjectAutoStop').mockResolvedValueOnce({ errors: [getRegistryError(errorCode)] })
+
+                // Act & Assert
+                await expect(
+                    retryTestEnv.run(activities.submitApplication.bind(activities), { applicationId: application.applicationId }),
+                ).rejects.toMatchObject({ nonRetryable: true, type: ActivityFailureTypes.SubmissionFailed })
+            },
+        )
+
+        it.each([
+            { name: 'without the code', response: { errorMessage: 'validation error' } },
+            { name: 'with the code 520', response: { code: 520, errorMessage: 'validation error' } },
+        ])(
+            `should throw a non retryable ${ActivityFailureTypes.SubmissionFailed} error when the registry does not take the request $name`,
+            async ({ response }) => {
+                // Arrange
+                const { application } = await seedSending()
+
+                vi.spyOn(edrProvider, 'registerSubjectAutoStop').mockResolvedValueOnce(response)
+
+                // Act & Assert
+                await expect(
+                    testEnv.run(activities.submitApplication.bind(activities), { applicationId: application.applicationId }),
+                ).rejects.toMatchObject({ nonRetryable: true, type: ActivityFailureTypes.SubmissionFailed })
+                expect((await findApplication(application.applicationId))?.status).toBe(FopClosureApplicationStatuses.Sending)
+            },
+        )
+
+        it.each([
+            HttpStatusCode.FORBIDDEN,
+            HttpStatusCode.INTERNAL_SERVER_ERROR,
+            HttpStatusCode.BAD_GATEWAY,
+            HttpStatusCode.SERVICE_UNAVAILABLE,
+            HttpStatusCode.GATEWAY_TIMEOUT,
+        ])('should throw a retryable error when the registry answers with the code %s', async (responseCode) => {
+            // Arrange
+            const { application } = await seedSending()
+
+            vi.spyOn(edrProvider, 'registerSubjectAutoStop').mockResolvedValueOnce({
+                code: responseCode,
+                errorMessage: 'registry is unavailable',
+            })
+
+            // Act & Assert
+            await expect(
+                testEnv.run(activities.submitApplication.bind(activities), { applicationId: application.applicationId }),
+            ).rejects.toMatchObject({ message: `EDR is unavailable: ${responseCode}` })
             expect((await findApplication(application.applicationId))?.status).toBe(FopClosureApplicationStatuses.Sending)
         })
 
@@ -423,7 +578,7 @@ describe(`Activities ${FopClosureApplicationActivities.name}`, () => {
             // Arrange
             const { application, data, dataId } = await seedSending()
 
-            vi.spyOn(edrProvider, 'registerAutoStop').mockResolvedValueOnce({ OpId: opId, Code: null, InternalRfNum: internalRfNum })
+            vi.spyOn(edrProvider, 'registerSubjectAutoStop').mockResolvedValueOnce({ OpId: opId, Code: null, InternalRfNum: internalRfNum })
 
             // Act
             const result = await testEnv.run(activities.submitApplication.bind(activities), { applicationId: application.applicationId })
@@ -437,7 +592,7 @@ describe(`Activities ${FopClosureApplicationActivities.name}`, () => {
             // Arrange
             const { application } = await seedSending()
 
-            vi.spyOn(edrProvider, 'registerAutoStop').mockResolvedValueOnce({ OpId: opId, Code: code, InternalRfNum: internalRfNum })
+            vi.spyOn(edrProvider, 'registerSubjectAutoStop').mockResolvedValueOnce({ OpId: opId, Code: code, InternalRfNum: internalRfNum })
             vi.spyOn(encryptedStorage, 'update').mockRejectedValueOnce(new Error('MongoDB is temporarily unavailable'))
 
             // Act
@@ -451,37 +606,37 @@ describe(`Activities ${FopClosureApplicationActivities.name}`, () => {
             // Arrange
             const { application } = await seedSending()
 
-            vi.spyOn(edrProvider, 'registerAutoStop').mockResolvedValueOnce({ errors: null })
+            vi.spyOn(edrProvider, 'registerSubjectAutoStop').mockResolvedValueOnce({ errors: null })
 
             // Act & Assert
             await expect(
                 testEnv.run(activities.submitApplication.bind(activities), { applicationId: application.applicationId }),
-            ).rejects.not.toMatchObject({ nonRetryable: true })
+            ).rejects.toMatchObject({ message: 'EDR registration failed: no OpId in the response' })
         })
 
         it('should throw a retryable error when the registry is unavailable', async () => {
             // Arrange
             const { application } = await seedSending()
 
-            vi.spyOn(edrProvider, 'registerAutoStop').mockRejectedValueOnce(new Error('Timeout'))
+            vi.spyOn(edrProvider, 'registerSubjectAutoStop').mockRejectedValueOnce(new Error('Timeout'))
 
             // Act & Assert
             await expect(
                 testEnv.run(activities.submitApplication.bind(activities), { applicationId: application.applicationId }),
-            ).rejects.not.toMatchObject({ nonRetryable: true })
+            ).rejects.toMatchObject({ message: 'Timeout' })
         })
 
         it('should throw a retryable error without a submission when the data storage fails', async () => {
             // Arrange
             const { application } = await seedSending()
-            const registerSpy = vi.spyOn(edrProvider, 'registerAutoStop')
+            const registerSpy = vi.spyOn(edrProvider, 'registerSubjectAutoStop')
 
             vi.spyOn(encryptedStorage, 'get').mockRejectedValueOnce(new Error('MongoDB is temporarily unavailable'))
 
             // Act & Assert
             await expect(
                 testEnv.run(activities.submitApplication.bind(activities), { applicationId: application.applicationId }),
-            ).rejects.not.toMatchObject({ nonRetryable: true })
+            ).rejects.toMatchObject({ message: 'MongoDB is temporarily unavailable' })
             expect(registerSpy).not.toHaveBeenCalled()
             expect((await findApplication(application.applicationId))?.status).toBe(FopClosureApplicationStatuses.Sending)
         })
@@ -489,7 +644,7 @@ describe(`Activities ${FopClosureApplicationActivities.name}`, () => {
         it('should throw a non retryable error when the application data is gone', async () => {
             // Arrange
             const { application, dataId } = await seedSending()
-            const registerSpy = vi.spyOn(edrProvider, 'registerAutoStop')
+            const registerSpy = vi.spyOn(edrProvider, 'registerSubjectAutoStop')
 
             await dataRepository.remove(dataId)
 
@@ -503,7 +658,7 @@ describe(`Activities ${FopClosureApplicationActivities.name}`, () => {
         it('should throw a non retryable error when the application is not sending', async () => {
             // Arrange
             const application = await seed({ status: FopClosureApplicationStatuses.Accepted })
-            const registerSpy = vi.spyOn(edrProvider, 'registerAutoStop')
+            const registerSpy = vi.spyOn(edrProvider, 'registerSubjectAutoStop')
 
             // Act & Assert
             await expect(
@@ -522,7 +677,7 @@ describe(`Activities ${FopClosureApplicationActivities.name}`, () => {
 
                 return getApplicationData({ hashedFiles, signedItems: signedItems.filter(({ name }) => !name.endsWith(extension)) })
             })
-            const registerSpy = vi.spyOn(edrProvider, 'registerAutoStop')
+            const registerSpy = vi.spyOn(edrProvider, 'registerSubjectAutoStop')
 
             // Act & Assert
             await expect(
@@ -538,7 +693,7 @@ describe(`Activities ${FopClosureApplicationActivities.name}`, () => {
 
                 return getApplicationData({ hashedFiles: [], signedItems })
             })
-            const registerSpy = vi.spyOn(edrProvider, 'registerAutoStop')
+            const registerSpy = vi.spyOn(edrProvider, 'registerSubjectAutoStop')
 
             // Act & Assert
             await expect(
@@ -681,7 +836,7 @@ describe(`Activities ${FopClosureApplicationActivities.name}`, () => {
         it('should fetch the registry extract by the access code from the data and attach it to the accepted application', async () => {
             // Arrange
             const { application } = await seedAccepted()
-            const extractSpy = vi.spyOn(edrProvider, 'getOperationExtract').mockResolvedValueOnce(extractContent)
+            const extractSpy = vi.spyOn(edrProvider, 'getSubjectAutoStopExtract').mockResolvedValueOnce(extractContent)
             const uploadSpy = vi.spyOn(fileClient, 'uploadPrivateFile').mockResolvedValueOnce({ id: extractFileId })
 
             // Act
@@ -712,7 +867,7 @@ describe(`Activities ${FopClosureApplicationActivities.name}`, () => {
 
             // Assert
             expect(receiveDirectSpy).toHaveBeenCalledExactlyOnceWith(
-                ExternalEvents.OperationExtract,
+                ExternalEvents.SubjectAutoStopExtract,
                 { code },
                 expect.objectContaining({ timeout: config.providers.edr.extractTimeoutMs }),
             )
@@ -723,7 +878,7 @@ describe(`Activities ${FopClosureApplicationActivities.name}`, () => {
             const { application } = await seedAccepted()
             const uploadSpy = vi.spyOn(fileClient, 'uploadPrivateFile')
 
-            vi.spyOn(edrProvider, 'getOperationExtract').mockResolvedValueOnce(undefined)
+            vi.spyOn(edrProvider, 'getSubjectAutoStopExtract').mockResolvedValueOnce(undefined)
 
             // Act & Assert
             await expect(
@@ -733,10 +888,30 @@ describe(`Activities ${FopClosureApplicationActivities.name}`, () => {
             expect((await findApplication(application.applicationId))?.extractFileId).toBeUndefined()
         })
 
+        it('should throw and log the registry error when the registry returns an error instead of the extract', async () => {
+            // Arrange
+            const { application } = await seedAccepted()
+            const logger = app.container.resolve<Logger>('logger')
+            const loggerSpy = vi.spyOn(logger, 'error')
+            const errorMessage = 'Operation is not allowed for the current token'
+
+            vi.spyOn(external, 'receiveDirect').mockResolvedValueOnce({ code: HttpStatusCode.FORBIDDEN, errorMessage })
+
+            // Act & Assert
+            await expect(
+                testEnv.run(activities.fetchExtract.bind(activities), { applicationId: application.applicationId }),
+            ).rejects.toMatchObject({ message: extractNotReadyMessage })
+            expect(loggerSpy).toHaveBeenCalledWith('EDR did not return the FOP closure extract', {
+                event: ExternalEvents.SubjectAutoStopExtract,
+                responseCode: HttpStatusCode.FORBIDDEN,
+                errorMessage,
+            })
+        })
+
         it('should not ask the registry when the data has no access code', async () => {
             // Arrange
             const { application } = await seedAccepted(getApplicationData())
-            const extractSpy = vi.spyOn(edrProvider, 'getOperationExtract')
+            const extractSpy = vi.spyOn(edrProvider, 'getSubjectAutoStopExtract')
 
             // Act
             await testEnv.run(activities.fetchExtract.bind(activities), { applicationId: application.applicationId })
@@ -752,7 +927,7 @@ describe(`Activities ${FopClosureApplicationActivities.name}`, () => {
         ])('should not ask the registry when the application $name', async ({ overrides }) => {
             // Arrange
             const application = await seed(overrides)
-            const extractSpy = vi.spyOn(edrProvider, 'getOperationExtract')
+            const extractSpy = vi.spyOn(edrProvider, 'getSubjectAutoStopExtract')
 
             // Act
             await testEnv.run(activities.fetchExtract.bind(activities), { applicationId: application.applicationId })
@@ -766,7 +941,7 @@ describe(`Activities ${FopClosureApplicationActivities.name}`, () => {
             const { application } = await seedAccepted()
             const attachedExtractFileId = `extract-pdf-${randomUUID()}`
 
-            vi.spyOn(edrProvider, 'getOperationExtract').mockImplementationOnce(async () => {
+            vi.spyOn(edrProvider, 'getSubjectAutoStopExtract').mockImplementationOnce(async () => {
                 await dbUtils(app).fopClosureApplication.updateBy('applicationId', [application.applicationId], {
                     extractFileId: attachedExtractFileId,
                 })
@@ -787,7 +962,7 @@ describe(`Activities ${FopClosureApplicationActivities.name}`, () => {
             // Arrange
             const { application } = await seedAccepted()
 
-            vi.spyOn(edrProvider, 'getOperationExtract').mockImplementationOnce(async () => {
+            vi.spyOn(edrProvider, 'getSubjectAutoStopExtract').mockImplementationOnce(async () => {
                 await dbUtils(app).fopClosureApplication.updateBy('applicationId', [application.applicationId], {
                     status: FopClosureApplicationStatuses.Closed,
                 })
@@ -935,12 +1110,12 @@ describe(`Activities ${FopClosureApplicationActivities.name}`, () => {
             expect(signalSpy).toHaveBeenCalledWith(applicationCancelledSignal)
             expect(eventBus.publish).toHaveBeenCalledWith(
                 InternalEvents.NotifyWithPushes,
-                getPushPayload(MessageTemplateCodes.ApplicationCancelled, outdated),
+                getCancelledPushPayload(outdated),
                 expect.anything(),
             )
             expect(eventBus.publish).not.toHaveBeenCalledWith(
                 InternalEvents.NotifyWithPushes,
-                getPushPayload(MessageTemplateCodes.ApplicationCancelled, fresh),
+                getCancelledPushPayload(fresh),
                 expect.anything(),
             )
         })

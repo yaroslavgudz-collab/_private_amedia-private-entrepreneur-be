@@ -85,20 +85,14 @@ export default class FopClosureApplicationRepository {
     markAsSignatureAwaiting(
         userIdentifier: string,
         applicationId: string,
-        expectedStatus: FopClosureApplicationDraftStatus,
         applicationFileId: string,
     ): Promise<FopClosureApplication | null> {
         const now = DateTime.utc().toJSDate()
         const status = FopClosureApplicationStatuses.SignatureAwaiting
-        const update =
-            expectedStatus === status
-                ? { $set: { applicationFileId } }
-                : { $set: { status, statusDate: now, applicationFileId }, $push: { statusHistory: this.getStatusHistoryItem(status, now) } }
 
         return FopClosureApplicationModel.findOneAndUpdate(
-            sanitizeFilter({ userIdentifier, applicationId, status: expectedStatus }),
-            update,
-            { returnDocument: 'before' },
+            sanitizeFilter({ userIdentifier, applicationId, status: FopClosureApplicationStatuses.Draft }),
+            { $set: { status, statusDate: now, applicationFileId }, $push: { statusHistory: this.getStatusHistoryItem(status, now) } },
         ).lean<FopClosureApplication>()
     }
 

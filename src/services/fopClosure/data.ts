@@ -37,13 +37,20 @@ export default class FopClosureDataService {
         }
     }
 
-    async getDraftWithData(params: FopClosureGetDraftWithDataParams): Promise<FopClosureDraftWithDataResult> {
-        const { userIdentifier, applicationId, expectedStatuses } = params
-
+    async getOwnApplication(userIdentifier: string, applicationId: string): Promise<FopClosureApplication> {
         const application = await this.fopClosureApplicationRepository.findOwnByApplicationId(userIdentifier, applicationId)
+
         if (!application) {
             throw new NotFoundError('Application not found', undefined, ErrorType.Operated)
         }
+
+        return application
+    }
+
+    async getDraftWithData(params: FopClosureGetDraftWithDataParams): Promise<FopClosureDraftWithDataResult> {
+        const { userIdentifier, applicationId, expectedStatuses } = params
+
+        const application = await this.getOwnApplication(userIdentifier, applicationId)
 
         if (!this.hasExpectedStatus(application, expectedStatuses)) {
             return { isStatusChanged: true }

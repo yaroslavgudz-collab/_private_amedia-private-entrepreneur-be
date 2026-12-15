@@ -5,16 +5,21 @@ import type { Utils } from '@diia-inhouse/utils'
 import {
     FopClosureApplication,
     FopClosureApplicationCreationBlockingStatuses,
+    FopClosureApplicationNegativeResultStatus,
+    FopClosureApplicationNegativeResultStatuses,
     FopClosureApplicationStatus,
 } from '#models/fopClosureApplication.types.js'
 
 import FopClosureApplicationRepository from '#repositories/fopClosureApplication.js'
 import FopClosureApplicationDataRepository from '#repositories/fopClosureApplicationData.js'
 
+import FopClosureClosingService from './closing.js'
 import { CreateApplicationResult } from './creation.types.js'
 import FopClosureDataService from './data.js'
 import { NextSteps, ProcessCodes } from './fopClosure.types.js'
 import FopClosureRegistrationActionService from './registrationAction.js'
+import FopClosureRestrictionService from './restriction.js'
+import { ApplicantRestrictionProcessCodes } from './restriction.types.js'
 import FopClosureWorkflowService from './workflow.js'
 
 export default class FopClosureCreationService {
@@ -22,13 +27,17 @@ export default class FopClosureCreationService {
         FopClosureApplicationCreationBlockingStatuses,
     )
 
+    private readonly negativeResultStatuses: ReadonlySet<FopClosureApplicationStatus> = new Set(FopClosureApplicationNegativeResultStatuses)
+
     constructor(
         private readonly utils: Utils,
         private readonly logger: Logger,
         private readonly fopClosureApplicationRepository: FopClosureApplicationRepository,
         private readonly fopClosureApplicationDataRepository: FopClosureApplicationDataRepository,
+        private readonly fopClosureClosingService: FopClosureClosingService,
         private readonly fopClosureDataService: FopClosureDataService,
         private readonly fopClosureRegistrationActionService: FopClosureRegistrationActionService,
+        private readonly fopClosureRestrictionService: FopClosureRestrictionService,
         private readonly fopClosureWorkflowService: FopClosureWorkflowService,
     ) {}
 
@@ -40,9 +49,18 @@ export default class FopClosureCreationService {
             return { processCode: ProcessCodes.ApplicationAlreadySubmitted }
         }
 
+        const applicantRestriction = await this.fopClosureRestrictionService.checkApplicantRestriction(user)
+        if (applicantRestriction) {
+            return { processCode: ApplicantRestrictionProcessCodes[applicantRestriction] }
+        }
+
         const registrationActionCheck = await this.fopClosureRegistrationActionService.checkRegistrationAction(itn)
         if (!registrationActionCheck.isAllowed) {
             return { processCode: registrationActionCheck.processCode }
+        }
+
+        if (latestApplication && this.isNegativeResultStatus(latestApplication.status)) {
+            await this.fopClosureClosingService.closeApplication(latestApplication.applicationId, latestApplication.status)
         }
 
         const draft = await this.createDraft(user, registrationActionCheck.rfId)
@@ -106,6 +124,10 @@ export default class FopClosureCreationService {
         } catch (err) {
             this.logger.error('Failed to roll back the created draft', { err, applicationId })
         }
+    }
+
+    private isNegativeResultStatus(status: FopClosureApplicationStatus): status is FopClosureApplicationNegativeResultStatus {
+        return this.negativeResultStatuses.has(status)
     }
 
     private isDuplicateKeyError(err: unknown): boolean {

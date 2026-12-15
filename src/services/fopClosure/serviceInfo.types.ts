@@ -6,6 +6,7 @@ import { ServiceRestriction } from './restriction.types.js'
 export interface GetServiceInfoParams {
     nfc?: boolean
     applicationId?: string
+    newApplication?: boolean
 }
 
 export interface ServiceInfoProcessCode {

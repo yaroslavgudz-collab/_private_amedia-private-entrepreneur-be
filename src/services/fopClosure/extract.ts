@@ -14,7 +14,7 @@ export default class FopClosureExtractService {
     ) {}
 
     async getExtract(code: number, timeoutMs: number): Promise<string> {
-        const fileContent = await this.edrProvider.getOperationExtract(code, timeoutMs)
+        const fileContent = await this.edrProvider.getSubjectAutoStopExtract(code, timeoutMs)
         if (!fileContent) {
             throw new InternalServerError('EDR extract is not ready')
         }

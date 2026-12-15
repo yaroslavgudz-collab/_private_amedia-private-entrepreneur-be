@@ -29,6 +29,12 @@ export interface SearchSubjectsResponse {
     errors?: EdrError
 }
 
+export const EdrRegistrationMessageLevels = {
+    Error: 'ERROR',
+    Warning: 'WARNING',
+    Info: 'INFO',
+} as const
+
 export interface EdrRegistrationMessage {
     id?: string | null
     code: number
@@ -49,6 +55,25 @@ export const EdrCheckSubjectAutoStopErrorCodes = {
 
 export type EdrCheckSubjectAutoStopErrorCode = (typeof EdrCheckSubjectAutoStopErrorCodes)[keyof typeof EdrCheckSubjectAutoStopErrorCodes]
 
+export const EdrRegisterSubjectAutoStopErrorCodes = {
+    ...EdrCheckSubjectAutoStopErrorCodes,
+    InvalidInputFormat: 9002,
+    RequiredFieldMissing: 9003,
+    RedundantObject: 10007,
+    ApplicantObjectMissing: 10008,
+    DocumentsObjectMissing: 10009,
+    InvalidSendDocumentsTable: 10010,
+    InvalidApplicantType: 10011,
+    SignerFullNameMissing: 10012,
+    ApplicantFullNameMismatch: 10013,
+    SignerRnokppMissing: 10014,
+    RnokppMismatch: 10015,
+    FopFullNameMismatch: 10017,
+} as const
+
+export type EdrRegisterSubjectAutoStopErrorCode =
+    (typeof EdrRegisterSubjectAutoStopErrorCodes)[keyof typeof EdrRegisterSubjectAutoStopErrorCodes]
+
 export interface CheckSubjectAutoStopRequest {
     rnokpp: string
 }
@@ -58,16 +83,16 @@ export interface CheckSubjectAutoStopResponse {
     rfId?: number | null
 }
 
-export const EdrRegisterAutoStopDocumentNumbers = {
+export const EdrRegisterSubjectAutoStopDocumentNumbers = {
     // oxlint-disable-next-line @diia-inhouse/locale/no-hardcoded-cyrillic
     WithoutNumber: 'б/н',
 } as const
 
-export const EdrRegisterAutoStopDocumentTypes = {
+export const EdrRegisterSubjectAutoStopDocumentTypes = {
     Application: 612,
 } as const
 
-export interface RegisterAutoStopDocument {
+export interface RegisterSubjectAutoStopDocument {
     dtName: null
     docNumber: string
     docDate: string
@@ -81,7 +106,7 @@ export interface RegisterAutoStopDocument {
     hash: string
 }
 
-export interface RegisterAutoStopFile {
+export interface RegisterSubjectAutoStopFile {
     clientId: string
     file: string
 }
@@ -127,27 +152,30 @@ export interface EdrOperationData {
     opId: null
 }
 
-export interface RegisterAutoStopRequest {
+export interface RegisterSubjectAutoStopRequest {
     rfId: number
     sign: string
-    documents: RegisterAutoStopDocument[]
-    files: RegisterAutoStopFile[]
+    documents: RegisterSubjectAutoStopDocument[]
+    files: RegisterSubjectAutoStopFile[]
 }
 
-export interface RegisterAutoStopResponse {
+export interface RegisterSubjectAutoStopResponse {
     OpId?: number | null
     Code?: number | null
     InternalRfNum?: string | null
     errors?: EdrRegistrationMessage[] | null
+    code?: number | null
     errorMessage?: string | null
 }
 
-export interface OperationExtractRequest {
+export interface SubjectAutoStopExtractRequest {
     code: number
 }
 
-export interface OperationExtractResponse {
+export interface SubjectAutoStopExtractResponse {
     file?: string | null
+    code?: number | null
+    errorMessage?: string | null
 }
 
 export interface SearchSubjectsFound {
@@ -164,6 +192,6 @@ export type SearchSubjectsResult = SearchSubjectsFound | SearchSubjectsNotFound
 export interface EdrServiceProvider {
     searchSubjects(code: string): Promise<SearchSubjectsResult>
     checkSubjectAutoStop(rnokpp: string): Promise<CheckSubjectAutoStopResponse>
-    registerAutoStop(request: RegisterAutoStopRequest): Promise<RegisterAutoStopResponse>
-    getOperationExtract(code: number, timeoutMs: number): Promise<string | undefined>
+    registerSubjectAutoStop(request: RegisterSubjectAutoStopRequest): Promise<RegisterSubjectAutoStopResponse>
+    getSubjectAutoStopExtract(code: number, timeoutMs: number): Promise<string | undefined>
 }

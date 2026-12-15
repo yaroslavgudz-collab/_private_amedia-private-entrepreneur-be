@@ -1,7 +1,13 @@
-import { EdrRegistryRestrictions, ServiceRestriction, TaxpayerCardRegistryRestrictions } from '#services/fopClosure/restriction.types.js'
+import {
+    EdrRegistryRestrictions,
+    IdentityDocumentRestrictions,
+    ServiceRestriction,
+    TaxpayerCardRegistryRestrictions,
+} from '#services/fopClosure/restriction.types.js'
 
 export type ProcessCodeRestriction =
     | typeof TaxpayerCardRegistryRestrictions.MissingTaxpayerCard
+    | typeof IdentityDocumentRestrictions.DemographicRegistryUnavailable
     | typeof EdrRegistryRestrictions.EdrRegistryUnavailable
     | typeof EdrRegistryRestrictions.EdrSubjectNotFound
 

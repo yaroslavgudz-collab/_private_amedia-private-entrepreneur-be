@@ -11,7 +11,7 @@ export type GetApplicationContactsResult = GetApplicationContactsAllowed | Appli
 
 export interface SaveApplicationContactsParams {
     applicationId: string
-    phoneNumber: string
+    phone: string
     email: string
 }
 

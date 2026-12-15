@@ -5,8 +5,8 @@ import {
     EdrError,
     EdrRegistrationMessage,
     EdrSubject,
-    OperationExtractResponse,
-    RegisterAutoStopResponse,
+    SubjectAutoStopExtractResponse,
+    RegisterSubjectAutoStopResponse,
     SearchSubjectsResponse,
 } from './types.js'
 
@@ -50,14 +50,17 @@ export const checkSubjectAutoStopResponseValidationSchema: ValidationSchema<Chec
     rfId: { type: 'number', optional: true },
 }
 
-export const registerAutoStopResponseValidationSchema: ValidationSchema<RegisterAutoStopResponse> = {
+export const registerSubjectAutoStopResponseValidationSchema: ValidationSchema<RegisterSubjectAutoStopResponse> = {
     OpId: { type: 'number', optional: true },
     Code: { type: 'number', optional: true },
     InternalRfNum: { type: 'string', optional: true },
     errors: edrRegistrationMessagesValidationRule,
+    code: { type: 'number', optional: true },
     errorMessage: { type: 'string', optional: true },
 }
 
-export const operationExtractResponseValidationSchema: ValidationSchema<OperationExtractResponse> = {
+export const subjectAutoStopExtractResponseValidationSchema: ValidationSchema<SubjectAutoStopExtractResponse> = {
     file: { type: 'string', optional: true },
+    code: { type: 'number', optional: true },
+    errorMessage: { type: 'string', optional: true },
 }

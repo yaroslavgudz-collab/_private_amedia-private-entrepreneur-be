@@ -7,7 +7,7 @@ option java_package = "ua.gov.diia.privateentrepreneurservice";
 
 message SaveFopClosureApplicationContactsReq {
   string applicationId = 1;
-  string phoneNumber = 2;
+  string phone = 2;
   string email = 3;
 }
 

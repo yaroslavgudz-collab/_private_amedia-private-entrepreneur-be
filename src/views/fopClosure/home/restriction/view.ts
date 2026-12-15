@@ -3,6 +3,7 @@ import { Icon, PaddingModeType } from '@diia-inhouse/design-system'
 import { ProcessCode, ProcessCodes } from '#services/fopClosure/fopClosure.types.js'
 import {
     EdrRegistryRestrictions,
+    IdentityDocumentRestrictions,
     ServiceRestriction,
     ServiceRestrictions,
     TaxpayerCardRegistryRestrictions,
@@ -20,6 +21,7 @@ import { ProcessCodeRestriction, StubInfoMessageMlcRestriction, ViewParams } fro
 export class FopClosureHomeRestrictionView {
     private readonly restrictionToProcessCodeRecord: Record<ProcessCodeRestriction, ProcessCode> = {
         [TaxpayerCardRegistryRestrictions.MissingTaxpayerCard]: ProcessCodes.RnokppNotVerified,
+        [IdentityDocumentRestrictions.DemographicRegistryUnavailable]: ProcessCodes.DemographicRegistryUnavailable,
         [EdrRegistryRestrictions.EdrRegistryUnavailable]: ProcessCodes.EdrRegistryUnavailable,
         [EdrRegistryRestrictions.EdrSubjectNotFound]: ProcessCodes.EdrSubjectNotFound,
     }
