@@ -45,8 +45,6 @@ export default class EdrProvider implements EdrServiceProvider {
         }
 
         if (errors) {
-            this.logger.error('EDR failed to search the subject', { event, registryCode: errors.code, innerCode: errors.inner_code })
-
             throw new ExternalCommunicatorError(errors.message ?? 'EDR error', errors.code, { event, innerCode: errors.inner_code })
         }
 

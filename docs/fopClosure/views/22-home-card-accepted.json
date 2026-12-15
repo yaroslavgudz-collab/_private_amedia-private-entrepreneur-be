@@ -16,7 +16,8 @@
                     "code": "whiteFaq",
                     "accessibilityDescription": "FAQ",
                     "action": {
-                        "type": "faq"
+                        "type": "faq",
+                        "resource": "fopClosure"
                     }
                 }
             }
@@ -41,14 +42,13 @@
                     "top": "large"
                 },
                 "chipStatusAtm": {
-                    "code": "fail",
-                    "name": "НЕ НАДІСЛАНО",
-                    "type": "fail",
+                    "code": "success",
+                    "name": "ГОТОВО",
+                    "type": "success",
                     "componentId": "chip_status"
                 },
                 "tableMainHeadingMlc": {
-                    "label": "Заява від 8 грудня 2026, 11:15",
-                    "description": "Причина: ЄДР не відповів на запит. Можливо, ФОП уже закрито. Перш ніж подавати нову заяву, перевірте його статус у розділі «Підприємцю».",
+                    "label": "Заява від 15 грудня 2026, 16:15",
                     "componentId": "table_main_heading",
                     "paddingMode": {
                         "side": "none",
@@ -70,7 +70,7 @@
                     {
                         "tableItemVerticalMlc": {
                             "label": "Податковий номер (РНОКПП):",
-                            "value": "2963303995",
+                            "value": "2724220953",
                             "componentId": "table_item_vertical_2",
                             "paddingMode": {
                                 "side": "none",
@@ -78,7 +78,21 @@
                             }
                         }
                     }
-                ]
+                ],
+                "attentionIconMessageMlc": {
+                    "smallIconAtm": {
+                        "code": "ellipseInfo",
+                        "accessibilityDescription": "Інформація",
+                        "componentId": "small_icon"
+                    },
+                    "text": "Після закриття ФОП подайте звітність, сплатіть податки, за потреби закрийте рахунок і анулюйте ліцензію. Виписку можна завантажити протягом 30 днів.",
+                    "backgroundMode": "note",
+                    "componentId": "attention_icon_message",
+                    "paddingMode": {
+                        "side": "none",
+                        "top": "none"
+                    }
+                }
             }
         },
         {
@@ -103,8 +117,27 @@
                             },
                             "action": {
                                 "type": "pdf_application_closure",
-                                "resource": "http://localhost:3110/files/707396e5-82b5-4d7f-9c67-031c2e273f5a",
-                                "subresource": "fop-closure-c22699e0-ebd2-4fcc-a80b-420b9a8320f6.pdf"
+                                "resource": "http://localhost:3110/files/bf5bc562-e9de-4a2d-b392-e29fc6220b00",
+                                "subresource": "fop-closure-1ac761f5-6a1b-4735-a5c4-88a45e9ed1d6.pdf"
+                            }
+                        }
+                    },
+                    {
+                        "outlineButtonMlc": {
+                            "componentId": "outline_button_3",
+                            "paddingMode": {
+                                "side": "none",
+                                "top": "none"
+                            },
+                            "title": "Виписка про закриття ФОП",
+                            "iconLeft": {
+                                "code": "filePdf",
+                                "accessibilityDescription": "PDF документ"
+                            },
+                            "action": {
+                                "type": "pdf_result_application_closure",
+                                "resource": "http://localhost:3110/files/90afeb07-d78d-48ce-9fc4-e778fa9c51fd",
+                                "subresource": "fop-closure-extract-1ac761f5-6a1b-4735-a5c4-88a45e9ed1d6.pdf"
                             }
                         }
                     }
@@ -114,12 +147,12 @@
     ],
     "bottomGroup": [
         {
-            "btnPrimaryDefaultAtm": {
-                "label": "Нова заява",
+            "btnPlainAtm": {
+                "label": "До інформації ФОП",
                 "action": {
-                    "type": "application_closure_start"
+                    "type": "fop_details"
                 },
-                "componentId": "btn_primary_default"
+                "componentId": "btn_plain"
             }
         }
     ]

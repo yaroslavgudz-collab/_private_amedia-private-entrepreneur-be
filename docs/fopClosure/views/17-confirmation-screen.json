@@ -3,7 +3,7 @@
         {
             "navigationPanelMlcV2": {
                 "componentId": "navigation_panel",
-                "isClosed": false,
+                "isClosed": true,
                 "iconLeft": {
                     "code": "back",
                     "accessibilityDescription": "Назад",
@@ -11,26 +11,19 @@
                         "type": "back"
                     }
                 },
-                "title": "Автоматичне закриття ФОП",
-                "iconRight": {
-                    "code": "whiteFaq",
-                    "accessibilityDescription": "FAQ",
-                    "action": {
-                        "type": "faq"
-                    }
-                }
+                "title": "Автоматичне закриття ФОП"
             }
         }
     ],
     "body": [
         {
-            "titleLabelMlc": {
-                "label": "Автоматичне закриття ФОП",
-                "componentId": "title_label",
+            "titleCentralizedMlc": {
+                "componentId": "title_centralized",
                 "paddingMode": {
                     "side": "medium",
                     "top": "medium"
-                }
+                },
+                "label": "Перевірте дані та підпишіть"
             }
         },
         {
@@ -40,14 +33,8 @@
                     "side": "medium",
                     "top": "large"
                 },
-                "chipStatusAtm": {
-                    "code": "blue",
-                    "name": "ОЧІКУЄ ЗАВЕРШЕННЯ",
-                    "type": "blue",
-                    "componentId": "chip_status"
-                },
                 "tableMainHeadingMlc": {
-                    "label": "Заява від 8 грудня 2026, 11:15",
+                    "label": "Дані заявника",
                     "componentId": "table_main_heading",
                     "paddingMode": {
                         "side": "none",
@@ -68,8 +55,8 @@
                     },
                     {
                         "tableItemVerticalMlc": {
-                            "label": "Податковий номер (РНОКПП):",
-                            "value": "1835726237",
+                            "label": "Податковий номер:",
+                            "value": "9787917730",
                             "componentId": "table_item_vertical_2",
                             "paddingMode": {
                                 "side": "none",
@@ -84,7 +71,7 @@
                         "accessibilityDescription": "Інформація",
                         "componentId": "small_icon"
                     },
-                    "text": "Для закриття ФОП підпишіть заяву протягом 24 годин для відправки її до реєстру",
+                    "text": "Дані отримано з Демографічного реєстру",
                     "backgroundMode": "note",
                     "componentId": "attention_icon_message",
                     "paddingMode": {
@@ -93,15 +80,55 @@
                     }
                 }
             }
+        },
+        {
+            "tableBlockOrgV2": {
+                "componentId": "table_block_2",
+                "paddingMode": {
+                    "side": "medium",
+                    "top": "medium"
+                },
+                "tableMainHeadingMlc": {
+                    "label": "Контактні дані",
+                    "componentId": "table_main_heading_2",
+                    "paddingMode": {
+                        "side": "none",
+                        "top": "none"
+                    }
+                },
+                "items": [
+                    {
+                        "tableItemVerticalMlc": {
+                            "label": "Номер телефону:",
+                            "value": "+380501234567",
+                            "componentId": "table_item_vertical_3",
+                            "paddingMode": {
+                                "side": "none",
+                                "top": "none"
+                            }
+                        }
+                    },
+                    {
+                        "tableItemVerticalMlc": {
+                            "label": "Email:",
+                            "value": "fop@example.com",
+                            "componentId": "table_item_vertical_4",
+                            "paddingMode": {
+                                "side": "none",
+                                "top": "none"
+                            }
+                        }
+                    }
+                ]
+            }
         }
     ],
     "bottomGroup": [
         {
             "btnPrimaryDefaultAtm": {
-                "label": "Продовжити",
+                "label": "Підписати",
                 "action": {
-                    "type": "application_closure_contacts",
-                    "resource": "3f1a10b8-fa00-48b4-94ee-f1e7266975ef"
+                    "type": "sign"
                 },
                 "componentId": "btn_primary_default"
             }
@@ -110,8 +137,7 @@
             "btnPlainAtm": {
                 "label": "Скасувати заяву",
                 "action": {
-                    "type": "cancel_application_closure",
-                    "resource": "3f1a10b8-fa00-48b4-94ee-f1e7266975ef"
+                    "type": "cancel_application_closure"
                 },
                 "componentId": "btn_plain"
             }

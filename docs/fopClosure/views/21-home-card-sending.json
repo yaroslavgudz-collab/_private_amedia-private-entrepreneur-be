@@ -16,7 +16,8 @@
                     "code": "whiteFaq",
                     "accessibilityDescription": "FAQ",
                     "action": {
-                        "type": "faq"
+                        "type": "faq",
+                        "resource": "fopClosure"
                     }
                 }
             }
@@ -41,14 +42,13 @@
                     "top": "large"
                 },
                 "chipStatusAtm": {
-                    "code": "fail",
-                    "name": "ВІДХИЛЕНО",
-                    "type": "fail",
+                    "code": "pending",
+                    "name": "НАДСИЛАЄМО ЗАЯВУ",
+                    "type": "pending",
                     "componentId": "chip_status"
                 },
                 "tableMainHeadingMlc": {
-                    "label": "Заява від 8 грудня 2026, 11:15",
-                    "description": "Причина: Суб'єкт має незавершені реєстраційні дії",
+                    "label": "Заява від 15 грудня 2026, 16:15",
                     "componentId": "table_main_heading",
                     "paddingMode": {
                         "side": "none",
@@ -70,7 +70,7 @@
                     {
                         "tableItemVerticalMlc": {
                             "label": "Податковий номер (РНОКПП):",
-                            "value": "5951834343",
+                            "value": "6594997480",
                             "componentId": "table_item_vertical_2",
                             "paddingMode": {
                                 "side": "none",
@@ -103,23 +103,12 @@
                             },
                             "action": {
                                 "type": "pdf_application_closure",
-                                "resource": "http://localhost:3110/files/5e81eec7-7e6c-4004-8599-9febf662b74a",
-                                "subresource": "fop-closure-88f96b86-3de9-482d-a749-e5d1f34e9ec6.pdf"
+                                "resource": "http://localhost:3110/files/9b311d02-3523-4a70-8912-a327129a219e",
+                                "subresource": "fop-closure-20aa450c-82d1-418f-80d7-322947e4b06c.pdf"
                             }
                         }
                     }
                 ]
-            }
-        }
-    ],
-    "bottomGroup": [
-        {
-            "btnPrimaryDefaultAtm": {
-                "label": "Нова заява",
-                "action": {
-                    "type": "application_closure_start"
-                },
-                "componentId": "btn_primary_default"
             }
         }
     ]

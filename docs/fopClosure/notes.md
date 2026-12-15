@@ -1,7 +1,8 @@
 # Нотатки в коді (WARN / TODO / BA)
 
-Реєстр inline-коментарів у коді, позначених тегами `WARN`/`TODO`/`BA` — щоб бачити повний
-список таких місць в одному місці, не проглядаючи кожен файл окремо.
+Реєстр місць у коді з тегами `WARN`/`TODO`/`BA` — щоб бачити повний список таких місць в одному місці.
+Самих коментарів-позначок у коді немає, крім двох `TODO` у `src/configs/config.ts` (приберемо перед деплоєм),
+тож місце в коді вказано в «Де» кожного розділу.
 
 Це окремо від `docs/fopClosure/discrepancies.md` — там реєструються суперечності між джерелами
 (документи, продуктова дока, конвенції репо) з рішенням, яке з них правильне. Тут —
@@ -43,7 +44,8 @@
 
 **Де:** `src/configs/queue.types.ts` (`ExternalEvents`), `src/configs/queue.ts`, `src/providers/edr/`.
 
-**Суть:** назви, exchange `TopicExternalTaxCabinet` і формати — з Confluence v3 «Інтеграції з ЄДР».
+**Суть:** назви, exchange `TopicExternalTaxCabinet` і формати — з Confluence «Інтеграції з ЄДР» (13.12.2026):
+`search-subjects`, `check-subject-auto-stop`, `register-subject-auto-stop`, `subject-auto-stop-extract`.
 Жоден сервіс ці івенти ще не використовує, тож чи налаштовані вони на шлюзі, невідомо (🟡 у
 `docs/fopClosure/ba-questions.md`). `searchSubjects` з 27.11.2026 використовує домашній екран.
 
@@ -59,7 +61,7 @@
 
 У прикладі протоколу для 10011 є `"causeBy": "null"`, тобто `null` рядком. Для рядкових полів
 (`id`, `level`, `causeBy`) це нічого не ламає. Якщо ж рядок `"null"` прийде в числове поле або замість
-масиву, відповідь не пройде валідацію і ми обробимо її як недоступність ЄДР (ххх101003 / ретрай
+масиву, відповідь не пройде валідацію і ми обробимо її як недоступність ЄДР (115101003 / повтор
 подачі). Реальні відповіді з dev-шлюзу варто звірити, щойно вони з'являться.
 
 ## WARN — «Дані операції» і формат телефону для ЄДР
@@ -74,41 +76,6 @@ JSON формується на «Підписати» з даних чернет
 Телефон зберігаємо як `+380XXXXXXXXX`, а в JSON перетворюємо на `+38(0XX)-XXX-XX-XX`, як у прикладі
 протоколу (невірний формат ЄДР відхиляє з кодом 9002). Екран «Контактні дані» приймає лише
 український номер; інший формат пішов би як є.
-
-## TODO — коди, яких немає в Confluence
-
-**Де:** `src/services/fopClosure/fopClosure.types.ts` (`ProcessCodes`), `notification.types.ts`
-(`MessageTemplateCodes`).
-
-**Зараз (06.12.2026):** Confluence v6 призначив префікси: коди процесингу 115…, нотифікації 183…; у коді — за
-v6. Невалідний підпис — код Дія.Підпису 19101013 «Documents integrity violated» (`AccessDeniedError` з
-`validateHashSignaturesV1`): доходить до застосунку як є, як в інших послугах, тож TODO в `signature.ts` прибрано
-06.12.2026.
-
-**03.12.2026:** Confluence v5 дав номери всім попапам, тимчасові 199001–199011 замінено (B1 у
-`_private_amedia-fop-closure-be/docs/code-docs-refactoring.md`): 111002 «Заяву вже подано», 111010 «Статус заяви було змінено», 111011
-підтвердження скасування, 101006 NFC, 101007 документ, 111003–111009 відмови ЄДР 10000–10006. Лишається:
-префікса ххх досі немає, числа — як у Confluence; невалідний підпис — платформна помилка, коду в
-Confluence немає (TODO в `signature.ts`). Нижче — історія.
-
-**Суть:** там, де Sequence чекає processCode, а коду в Confluence немає, поки кидаємо платформну
-помилку, як у CN. Коди з Confluence — числа без префікса ххх. Обидва пункти — 🟡 «Коди процесингу,
-яких немає в Confluence» у `docs/fopClosure/ba-questions.md`. Серед них і підпис чернетки, у якої «Далі» на
-«Контактних даних» тим часом замінив PDF (`signature.ts`, `handleRepeatedSaving`, 22.11.2026).
-
-**Дизайн v3 (26.11.2026):** для попапів дизайну, яких немає в Confluence, — тимчасові коди
-199001–199011 в `ProcessCodes` під одним TODO: «Заяву вже подано» (`creation.ts`), «Статус заяви було
-змінено» (`contacts.ts`, `confirmation.ts` і hashes у `signature.ts` за `isStatusChanged` з `data.ts`
-`getDraftWithData`; `signature.ts` для скасованої заяви), е-документ і NFC на «Підписати» (`signature.ts`),
-відмови ЄДР 10000–10006 (`registrationAction.ts`). 199001 `CreateApplication` повертає у відповіді
-`{ processCode }`, як ветерани (`createOrder`). 199002 на «Контактних даних» з 27.11.2026, на
-екрані перевірки даних і при скасуванні не `draft` (`cancellation.ts`) з 28.11.2026 теж повертаємо,
-а не кидаємо: екрани і скасування — через вюшку (`sharedProcessCodeView`), як ветерани, а «Далі» —
-у відповіді `{ processCode }`.
-На hashes з 01.12.2026 199002 теж повертаємо у відповіді `{ processCode, hashedFiles: [] }`, як
-відмови ЄДР, а на збереженні підпису для скасованої заяви, `draft` до «Далі» і підпису старого PDF
-(hashes прибрало повторне «Далі» або воно замінило PDF під час валідації підпису) — `{ processCode }`
-(01.12.2026).
 
 ## TODO — значення для Дія.Підпису
 
@@ -149,35 +116,27 @@ Confluence немає (TODO в `signature.ts`). Нижче — історія.
 `cancelled`, старші за `FOP_CLOSURE_CLOSED_RETENTION_YEARS` (5 років), видаляються повністю. Усі задачі
 читають заяви пачками по `FOP_CLOSURE_BATCH_DOCUMENTS_SIZE` (50), доки ті не закінчаться (відновлення —
 по `applicationId`, бо статус заяв не змінюється); ліміт activity 10 хвилин, без повторів — пропущене
-доробить наступний запуск. Розмір пачки — як `EUROPROTOCOL_BATCH_DOCUMENTS_SIZE` у Європротоколі. Push
-ххх111004 при скасуванні чернетки розкладом шлемо з 03.12.2026, як таймер workflow (Confluence v5, B2).
+доробить наступний запуск. П'ята задача (07.12.2026) — `expireUnconfirmedApplications`: заяви в `sending`, старші
+за `FOP_CLOSURE_UNCONFIRMED_SENDING_AGE` (26 годин), переходять у `expired` (`sending_unconfirmed`) з push 183111005.
+Це страховка, якщо workflow заяви втрачено (`docs/fopClosure/discrepancies.md`, «Звірка коду з доками v40», п.2).
+Розмір пачки — як `EUROPROTOCOL_BATCH_DOCUMENTS_SIZE` у Європротоколі. Push
+183111004 при скасуванні чернетки розкладом шлемо з 03.12.2026, як таймер workflow (Confluence v5, B2).
 `OUTDATED_DRAFT_AGE` і `CLOSED_RETENTION_YEARS` немає в Confluence, значення треба погодити. Розклад реєструє
 `npm run schedules:sync`.
 
-## TODO — action кнопок, яких немає в Confluence
+## WARN — плейсхолдер причини відмови в push 183111001
 
-**Де:** `src/views/fopClosure/home/application/view.ts`.
+**Де:** `src/services/fopClosure/notification.ts` (`notifyAboutApplicationRejected`); шаблон 183111001 на шлюзі.
 
-**Суть:** `ActionTypes` звірено з Confluence «Мобільні API» v5 (03.12.2026): назви збігаються. «Перейти до
-підпису» в картці «ОЧІКУЄ ПІДПИСУ» (`signatureAwaiting`) веде на `application_closure_data`, а «Продовжити» в
-картці «ОЧІКУЄ ЗАВЕРШЕННЯ» — на `application_closure_contacts`, обидві з `resource: applicationId` (обидва action
-є в Confluence v5, без TODO). «Скасувати заяву» на картках чернетки веде на `cancel_application_closure` з
-`resource: applicationId` (дизайн v3). «Виписка про закриття ФОП» (Фаза 7) — `pdf_result_application_closure`
-(Confluence «Отримання домашнього екрану» v5). Лишився один TODO: «До інформації ФОП» у «ГОТОВО» (дизайн v4)
-не показуємо, поки action не описаний — 🟡 у `docs/fopClosure/ba-questions.md`.
+**Суть:** Confluence «Нотифікації» (11.12.2026) називає плейсхолдер `{REJECT_REASON}`, а платформа (`TemplateStub`
+у `@diia-inhouse/types`) має лише `REASON`, і `templateParams` приймає тільки ключі `TemplateStub`. Сервіс шле
+`templateParams: { REASON: <причина ЄДР> }`, тож шаблон 183111001 на шлюзі реєструємо з `{REASON}`.
 
-## WARN — плейсхолдер причини відмови в push ххх111001
+## WARN — текст push 183111003 (`expired` / `sending_failed`)
 
-**Де:** `src/services/fopClosure/notification.ts` (`notifyAboutApplicationRejected`).
+**Де:** шаблон 183111003 на шлюзі; сервіс шле лише код (`notification.ts`, `notifyAboutApplicationNotSent`).
 
-**Суть:** Confluence «Нотифікації» називає плейсхолдер `{REJECT_REASON}`, а в платформі
-(`TemplateStub`) є лише `{REASON}`. Шаблон треба реєструвати з `{REASON}` (Фаза 8). У v3 відмова —
-ххх111001 (у v2 була ххх111002).
-
-## WARN — текст push для `expired`
-
-**Де:** `src/services/fopClosure/notification.ts` (`notifyAboutApplicationNotSent`).
-
-**Суть:** дизайн v2 — «Не вдалося отримати результат розгляду. Подайте, будь ласка, нову заяву»,
-Confluence v3 ххх111003 — «Заяву не надіслано через недоступність ЄДР…». Шаблон реєструємо за
-дизайном (`docs/fopClosure/discrepancies.md`).
+**Суть:** тексти push живуть у шаблонах шлюзу. Дизайн v2 — «Не вдалося отримати результат розгляду. Подайте, будь
+ласка, нову заяву», Confluence v3 — «Заяву не надіслано через недоступність ЄДР…», Confluence 11.12.2026 — «Не
+вдалося надіслати заяву на розгляд. Подайте, будь ласка, нову заяву.». Перед МР на шлюз звірити з поточним
+дизайном: на розбіжності беремо дизайн (`docs/fopClosure/discrepancies.md`).

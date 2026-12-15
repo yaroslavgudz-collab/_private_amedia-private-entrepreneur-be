@@ -16,7 +16,8 @@
                     "code": "whiteFaq",
                     "accessibilityDescription": "FAQ",
                     "action": {
-                        "type": "faq"
+                        "type": "faq",
+                        "resource": "fopClosure"
                     }
                 }
             }
@@ -41,13 +42,14 @@
                     "top": "large"
                 },
                 "chipStatusAtm": {
-                    "code": "blue",
-                    "name": "ОЧІКУЄ ПІДПИСУ",
-                    "type": "blue",
+                    "code": "fail",
+                    "name": "НЕ НАДІСЛАНО",
+                    "type": "fail",
                     "componentId": "chip_status"
                 },
                 "tableMainHeadingMlc": {
-                    "label": "Заява від 8 грудня 2026, 11:15",
+                    "label": "Заява від 15 грудня 2026, 16:15",
+                    "description": "Причина: заяву не вдалося подати через технічну помилку. ФОП не закрито, подайте нову заяву.",
                     "componentId": "table_main_heading",
                     "paddingMode": {
                         "side": "none",
@@ -69,7 +71,7 @@
                     {
                         "tableItemVerticalMlc": {
                             "label": "Податковий номер (РНОКПП):",
-                            "value": "1835726237",
+                            "value": "1377945754",
                             "componentId": "table_item_vertical_2",
                             "paddingMode": {
                                 "side": "none",
@@ -77,43 +79,49 @@
                             }
                         }
                     }
-                ],
-                "attentionIconMessageMlc": {
-                    "smallIconAtm": {
-                        "code": "ellipseInfo",
-                        "accessibilityDescription": "Інформація",
-                        "componentId": "small_icon"
-                    },
-                    "text": "Для закриття ФОП підпишіть заяву протягом 24 годин для відправки її до реєстру",
-                    "backgroundMode": "note",
-                    "componentId": "attention_icon_message",
-                    "paddingMode": {
-                        "side": "none",
-                        "top": "none"
+                ]
+            }
+        },
+        {
+            "outlineButtonOrg": {
+                "componentId": "outline_button",
+                "paddingMode": {
+                    "side": "medium",
+                    "top": "medium"
+                },
+                "items": [
+                    {
+                        "outlineButtonMlc": {
+                            "componentId": "outline_button_2",
+                            "paddingMode": {
+                                "side": "none",
+                                "top": "none"
+                            },
+                            "title": "Заява на закриття ФОП",
+                            "iconLeft": {
+                                "code": "filePdf",
+                                "accessibilityDescription": "PDF документ"
+                            },
+                            "action": {
+                                "type": "pdf_application_closure",
+                                "resource": "http://localhost:3110/files/0ad363c8-aa9d-428c-a65a-c708fdfb3b68",
+                                "subresource": "fop-closure-3f5a8524-4dc2-461f-b617-126aa952bee8.pdf"
+                            }
+                        }
                     }
-                }
+                ]
             }
         }
     ],
     "bottomGroup": [
         {
             "btnPrimaryDefaultAtm": {
-                "label": "Перейти до підпису",
+                "label": "Нова заява",
                 "action": {
-                    "type": "application_closure_data",
-                    "resource": "3f1a10b8-fa00-48b4-94ee-f1e7266975ef"
+                    "type": "home_fop_closure",
+                    "subtype": "newApplication"
                 },
                 "componentId": "btn_primary_default"
-            }
-        },
-        {
-            "btnPlainAtm": {
-                "label": "Скасувати заяву",
-                "action": {
-                    "type": "cancel_application_closure",
-                    "resource": "3f1a10b8-fa00-48b4-94ee-f1e7266975ef"
-                },
-                "componentId": "btn_plain"
             }
         }
     ]

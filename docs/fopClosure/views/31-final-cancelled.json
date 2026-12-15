@@ -31,7 +31,7 @@
             "btnPrimaryDefaultAtm": {
                 "label": "Зрозуміло",
                 "action": {
-                    "type": "home_FOP_closure"
+                    "type": "home_fop_closure"
                 },
                 "componentId": "btn_primary_default"
             }

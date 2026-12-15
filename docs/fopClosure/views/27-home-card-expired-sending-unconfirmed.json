@@ -16,7 +16,8 @@
                     "code": "whiteFaq",
                     "accessibilityDescription": "FAQ",
                     "action": {
-                        "type": "faq"
+                        "type": "faq",
+                        "resource": "fopClosure"
                     }
                 }
             }
@@ -41,13 +42,14 @@
                     "top": "large"
                 },
                 "chipStatusAtm": {
-                    "code": "pending",
-                    "name": "НАДСИЛАЄМО ЗАЯВУ",
-                    "type": "pending",
+                    "code": "fail",
+                    "name": "НЕ НАДІСЛАНО",
+                    "type": "fail",
                     "componentId": "chip_status"
                 },
                 "tableMainHeadingMlc": {
-                    "label": "Заява від 8 грудня 2026, 11:15",
+                    "label": "Заява від 15 грудня 2026, 16:15",
+                    "description": "Причина: ЄДР не відповів на запит. Можливо, ФОП уже закрито. Перш ніж подавати нову заяву, перевірте його статус у розділі «Підприємцю».",
                     "componentId": "table_main_heading",
                     "paddingMode": {
                         "side": "none",
@@ -69,7 +71,7 @@
                     {
                         "tableItemVerticalMlc": {
                             "label": "Податковий номер (РНОКПП):",
-                            "value": "7091723893",
+                            "value": "7125540455",
                             "componentId": "table_item_vertical_2",
                             "paddingMode": {
                                 "side": "none",
@@ -102,12 +104,24 @@
                             },
                             "action": {
                                 "type": "pdf_application_closure",
-                                "resource": "http://localhost:3110/files/d1646c0e-3c25-42ce-851b-c45b3833e97f",
-                                "subresource": "fop-closure-40d932b8-2271-46e1-b544-96c9589bee55.pdf"
+                                "resource": "http://localhost:3110/files/6e2626e7-6e7e-4cd5-99ee-98e4a6a7205c",
+                                "subresource": "fop-closure-3a859333-1efd-4afd-b270-e66a5d319aed.pdf"
                             }
                         }
                     }
                 ]
+            }
+        }
+    ],
+    "bottomGroup": [
+        {
+            "btnPrimaryDefaultAtm": {
+                "label": "Нова заява",
+                "action": {
+                    "type": "home_fop_closure",
+                    "subtype": "newApplication"
+                },
+                "componentId": "btn_primary_default"
             }
         }
     ]

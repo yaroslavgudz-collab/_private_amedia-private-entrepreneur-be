@@ -105,7 +105,7 @@
                 "label": "Далі",
                 "action": {
                     "type": "application_closure_save_contacts",
-                    "resource": "3f1a10b8-fa00-48b4-94ee-f1e7266975ef"
+                    "resource": "2c900c91-a5a1-4d09-95f6-bf22e2679314"
                 },
                 "componentId": "btn_primary_default"
             }
